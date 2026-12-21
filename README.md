@@ -1,23 +1,96 @@
-vmPing
-======
-[![Donate to this project using PayPal](https://img.shields.io/badge/Donate-PayPal-green.svg?style=flat)](https://paypal.me/SmithRyn/15)
-[![Join the Discord chat](https://img.shields.io/discord/817276291262447697.svg?style=flat)](https://discord.gg/Guf66Zk6US)
-[![Total downloads](https://img.shields.io/github/downloads/r-smith/vmping/total)](https://github.com/R-Smith/vmPing/releases)
+# vmPing-Neo
 
-vmPing (Visual Multi Ping) is a graphical ping utility for monitoring many hosts at once. Each host gets its own color-coded tile that resizes with the window, so you can see the status of every host at a glance.
+**vmPing-Neo** is a modernized **.NET 10 (WPF)** fork of [vmPing](https://github.com/R-Smith/vmPing) (Visual Multi Ping), enhanced for continuous multi-host monitoring and 24/7 NOC dashboards on both widescreen and vertical (`9:16`) displays.
 
-Along with standard ICMP pings, vmPing can do TCP "port pings", which repeatedly connect to a port and show whether it's open. It also includes DNS lookups, a fast traceroute, alerts for status changes and high latency, and a basic flood tool for stress testing.
+Each monitored host gets its own responsive, color-coded tile with live latency sparklines, real-time statistics, and visual/audio outage alerting.
 
-**[Download the latest release](https://github.com/R-Smith/vmPing/releases/latest/download/vmPing.exe)**
-##### (1.4.1, released November 17, 2026)
+## Highlights in vmPing-Neo
 
-##### Notes
-* No installer. Just download and run the .exe.
-* Requires .NET Framework 4.7.2 or later.
+- **Modernized UI & Built-In Themes (.NET 10):** Migrated from .NET Framework 4.7.2 to `.NET 10` (`net10.0-windows7.0`) with modern card styling, live latency sparklines on each tile, and 7 built-in themes: `System`, `Light`, `Dark`, `NocSlate`, `Nord`, `Emerald`, and `HighContrast` (plus custom theme support).
+- **Auto-Responsive Cards & Full Screen NOC Mode (`F11`):** Borderless full screen mode covers the Windows taskbar and auto-hides the top menu bar (hover the top edge to reveal it, or start directly with `-fullscreen`). Cards automatically adapt their layout, typography, sparkline height, and compact counters (`↑ / ↓ / ✕`) to fit dense grids (e.g., 60+ hosts) without clipping names or statistics.
+- **Grafana-Style Bottom Status Bar:** Live telemetry footer optimized for vertical `9:16` and widescreen screens, displaying overall availability (`%` + `UP/Total` bar), `UP / DOWN / WARN / IDLE` counts, `AVG / MAX` latency, packet `LOSS %`, clickable last alert (opens Status History), live clock, and quick alarm silencing. Toggleable via **View > Status Summary Bar** or **Options > Appearance**.
+- **Global Responsive UI Zoom (`75%`–`180%`):** Scales hostnames, status badges, latency values, sparklines, statistics, buttons, and the bottom bar proportionally while keeping all tiles fitted inside the viewport. Adjust from the top **Zoom** menu (slider + `85%`, `100%`, `125%`, `150%` presets), **View > Zoom**, `Ctrl + Scroll`, keyboard shortcuts, or **Options > Appearance**.
+- **Pulsing Outage Alerts & Intermittent Audio Alarm:** Down hosts stand out with a smooth pulsing border/glow (**View > Pulse Down Alerts**) paired with a centralized repeating audio alarm (**Options > Sounds**, configurable interval from `1` to `3600` seconds, default `10s`). Silence the ongoing outage with **Ctrl+M** or the footer **Silence** button; the alarm automatically re-arms if another host goes down or all hosts recover.
+- **AppData Auto-Configuration & In-App XML Editor:** Automatically creates and safely writes `%APPDATA%\vmPing\vmPing.xml` (migrating legacy `%LOCALAPPDATA%\vmPing\vmPing.xml` when present, while keeping portable `vmPing.xml` next to `vmPing.exe`). Includes an **Options > Configuration** tab to edit raw XML directly, apply, reload, import/export backups, open the config folder, or restore defaults.
+- **Self-Contained Single-File Builds:** Includes [`build-windows.bat`](build-windows.bat) to produce a standalone `vmPing.exe` (`win-x64`, `win-x86`, or `win-arm64`) that requires no preinstalled .NET runtime, with optional embedded seed configuration (`vmPing\Configuration\vmPing.seed.xml`).
 
+## Core Features
 
-Screenshots
------------
+- **Multi-Host ICMP Ping:** Monitor dozens of hosts simultaneously with live response logs, sparkline charts, and Sent/Received/Lost counters.
+- **TCP Port Ping:** Continuously test TCP connectivity by entering `HOSTNAME:PORT` (for example, `WebserverA:80` or `10.0.0.1:443`).
+- **Built-In Network Tools:** Type `/` in an empty hostname field to switch between **Ping**, **DNS Lookup** (forward and reverse), and **Traceroute**, or launch **Flood Host** for stress testing.
+- **High Latency Detection:** Fixed threshold or dynamic baseline alerting via **Options > Monitoring**.
+- **Flexible Alerting & Logging:** Popup alerts, async SMTP email alerts (with SSL/TLS), audio alerts with intermittent down repeat, output logging, status-change logging (`vmPing-status.txt`), and filterable/exportable **Status History** (`F12`).
+- **Favorites & Aliases:** Organize hosts into grouped favorites with `# labels` and friendly display aliases.
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `F11` | Toggle Full Screen NOC mode |
+| `Esc` | Exit Full Screen mode |
+| `Ctrl + M` | Silence active repeating down alarm (re-arms on next outage) |
+| `Ctrl + +` / `Ctrl + -` / `Ctrl + 0` | Zoom In (`+10%`), Zoom Out (`-10%`), Reset Zoom (`100%`) |
+| `Ctrl + Mouse Wheel` | Fine-adjust UI Zoom (`5%` steps) |
+| `F5` | Start / Stop all probes |
+| `F2` | Open Multi-Input window |
+| `F10` | Open Options |
+| `F12` | Open Status History |
+| `Ctrl + A` | Add a new host tile |
+| `Ctrl + N` | Open a new vmPing window |
+| `Ctrl + T` | Open standalone Traceroute tool |
+| `Ctrl + F` | Open Flood Host tool |
+
+## Command Line Usage
+
+```text
+vmPing.exe [-i interval] [-w timeout] [-minimized] [-fullscreen] [<target_host>...] [<file_to_load>...]
+```
+
+| Option | Description |
+| :--- | :--- |
+| `-i <seconds>` | Ping interval (`1`–`86400` seconds) |
+| `-w <seconds>` | Ping timeout (`1`–`60` seconds) |
+| `-minimized` | Start minimized |
+| `-fullscreen` | Start directly in borderless Full Screen NOC mode |
+| `-h` / `-?` | Show command line usage dialog |
+
+Options accept `-`, `--`, or `/` prefixes (for example, `-fullscreen`, `--fullscreen`, or `/fullscreen`).
+
+## Building from Source
+
+### Requirements
+- Windows 10/11 (targets `net10.0-windows7.0`)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+
+### Development Build
+```powershell
+dotnet build vmPing\vmPing.csproj
+```
+
+### Self-Contained Single-File Release (No Runtime Required)
+Run [`build-windows.bat`](build-windows.bat) from the repository root:
+
+```cmd
+build-windows.bat            REM Builds publish\win-x64\vmPing.exe (default)
+build-windows.bat win-x86    REM Builds 32-bit executable
+build-windows.bat win-arm64  REM Builds ARM64 executable
+```
+
+> **Optional seed configuration:** If you place a `vmPing.seed.xml` file at `vmPing\Configuration\vmPing.seed.xml` (git-ignored) before running `build-windows.bat`, it will be embedded as the default configuration used on first launch when no `vmPing.xml` exists yet.
+
+## Configuration Storage
+
+vmPing-Neo resolves its configuration file in the following order:
+1. **Portable mode:** `vmPing.xml` in the same folder as `vmPing.exe` (if present).
+2. **Default mode:** `%APPDATA%\vmPing\vmPing.xml` (auto-created on startup; automatically migrates legacy `%LOCALAPPDATA%\vmPing\vmPing.xml` if found).
+
+You can inspect, edit, import, export, or reset the XML directly inside the app under **Options > Configuration**.
+
+## Screenshots (Upstream Reference)
+
+> Note: These screenshots are from the original upstream vmPing UI and do not yet reflect the newer vmPing-Neo themes, sparklines, bottom status bar, and pulsing alerts.
+
 ##### Main Window
 ![Main Window](screenshots/vmPing-MainWindow02.png "Main Window")
 
@@ -27,9 +100,29 @@ Screenshots
 ##### Popup Notification
 ![Popup Notification](screenshots/vmPing-PopupNotification.gif)
 
+## Changelog
 
-Recent Changes
---------------
+### vmPing-Neo
+
+- **Bottom Status Summary Bar & Global UI Zoom:**
+  - Added Grafana-style bottom status summary bar with availability bar, `UP/DOWN/WARN/IDLE` chips, `AVG/MAX` latency, packet loss %, clickable last alert, live clock, and footer Silence Alarm button.
+  - Added global responsive UI zoom (`75%`–`180%`) across cards, sparklines, and status bar via top **Zoom** menu, **View > Zoom**, `Ctrl+Scroll`, `Ctrl++`/`Ctrl+-`/`Ctrl+0`, and **Options > Appearance**.
+  - Persisted `IsStatusBarVisible` and `UiZoomPercent` in `vmPing.xml`.
+- **Full Screen Mode, Responsive Cards & Outage Alerts:**
+  - Added borderless Full Screen mode (`F11`, `Esc`, **View > Full Screen**, `-fullscreen`) with auto-hiding top menu bar.
+  - Rebuilt card layout with elastic height distribution and responsive hostname font scaling so statistics and long aliases do not clip on dense NOC grids.
+  - Added pulsing visual highlight around down host tiles (`IsDownPulseAnimationEnabled`) and centralized repeating audio alarm (`IsAudioDownRepeatEnabled`, `AudioDownRepeatIntervalSeconds`) with quick silencing (`Ctrl+M`).
+  - Added [`build-windows.bat`](build-windows.bat) for single-file self-contained Windows releases.
+- **AppData Auto-Configuration & Built-In XML Editor:**
+  - Auto-created `%APPDATA%\vmPing\vmPing.xml` on startup with automatic migration from `%LOCALAPPDATA%\vmPing\vmPing.xml` and optional embedded seed support.
+  - Added **Options > Configuration** tab with live XML editor, apply/reload, import/export, open folder, and restore defaults.
+- **.NET 10 Migration & Visual Modernization:**
+  - Migrated project to `.NET 10` (`net10.0-windows7.0`).
+  - Added live latency sparklines (`LatencySparkline`), modern card styling, and new themes (`NocSlate`, `Nord`, `Emerald`, `HighContrast`, alongside `System`, `Light`, and `Dark`).
+
+<details>
+<summary>Upstream vmPing History (1.3.14 – 1.4.1)</summary>
+
 ### Version 1.4.1
 - Favorites can now be organized into groups.
   - Each group shows as a submenu in the Favorites menu.
@@ -50,7 +143,6 @@ Recent Changes
 - Fixed: Saving options with a packet size other than 33 failed and could corrupt the configuration file.
 - The configuration file is now saved safely. If a save fails, the existing file is left unchanged.
 
-
 ### Version 1.4.0
 - Choose a probe type by typing `/` in an empty hostname box (Ping, DNS lookup, Traceroute).
 - New high latency detection. Access via Options > General.
@@ -62,10 +154,10 @@ Recent Changes
 - Aliases now show in place of the hostname.
 - Probes show a grip icon and move live while you drag them.
 - Favorites can name hosts: `10.0.0.1 # core switch` shows "core switch" in place of the address.
-- Comments in favorites (lines starting with `#`) now show as labels instead of probes..
+- Comments in favorites (lines starting with `#`) now show as labels instead of probes.
 - New option to always show the tray icon.
 - Change minimum required .NET framework from 4.5 to 4.7.2.
-- Opening the multi-input window automatically selectes all text.
+- Opening the multi-input window automatically selects all text.
 - The default TTL is now 128, to match Windows.
 - The `D/` and `T/` hostname prefixes have been replaced by the `/` probe type menu.
 - Window titles no longer add " - vmPing".
@@ -85,102 +177,46 @@ Recent Changes
 - Fixed an error when exporting the status history failed.
 - Fixed the statistics color for indeterminate status.
 
-
 ### Version 1.3.23
-* Fix: Force software rendering. This should fix high GPU usage on some video cards.
-* Fix: Loading a favorite on startup was not using the column count for the favorite.
-* Fix: Scroll indicator icon would unnecessarily display when the window was resized to small dimensions.
-* The position and size of the status history window is now remembered rather than resetting each time it's opened.
-* Switch to using SnapToDevicePixels on the main window. Previously, the pixel width for the black borders between probes would sometimes vary when the window was resized. The borders should now always be consistent.
-* Removed gaps when hovering mouse between menu buttons (Add Host, Columns, Start/Stop All). Removed gap from right edge of main menu button.
-* Some of the menu headers have been renamed on the options screen.
-
+- Fix: Force software rendering. This should fix high GPU usage on some video cards.
+- Fix: Loading a favorite on startup was not using the column count for the favorite.
+- Fix: Scroll indicator icon would unnecessarily display when the window was resized to small dimensions.
+- The position and size of the status history window is now remembered rather than resetting each time it's opened.
+- Switch to using SnapToDevicePixels on the main window.
+- Removed gaps when hovering mouse between menu buttons (Add Host, Columns, Start/Stop All). Removed gap from right edge of main menu button.
+- Some of the menu headers have been renamed on the options screen.
 
 ### Version 1.3.21
-* If you scroll up in a ping window, automatic scrolling pauses. Automatic scrolling resumes when you scroll back to the bottom. While scrolled up, a small visual indicator appears in the bottom right corner of the ping window.
-* Added _always on top_ option. This feature existed in early versions, and now it's back. Found under Options -> Display.
-* Added _minimize to tray_ and _exit to tray_ options. Found under Options -> Display. At the moment, the tray icon doesn't do anything to indicate status. It's just a plain icon.
-* When logging status changes to a text file, aliases are now included.
-* Lots of minor visual changes:
-  - On status change alerts, the text for _DOWN_ and _UP_ is now all lowercase _down_ and _up_.
-  - On popup alerts, an arrow symbol replaces the word "is". For example _127.0.0.1 is down_ becomes _127.0.0.1 🠖 down_
-  - All references to Popup Notifications have been renamed to Popup Alerts (to be consistent with email alerts and audio alerts).
-  - Custom styling on the main dropdown menu. Added icons to most menu items.
-  - Minor style changes and icons added to the alias and favorites windows.
-
+- Automatic scrolling pauses when scrolling up in a ping window and resumes at the bottom.
+- Added *always on top*, *minimize to tray*, and *exit to tray* options.
+- Aliases included when logging status changes to a text file.
+- Visual refinements to alerts, menus, and windows.
 
 ### Version 1.3.19
-* The _Status History_ window now has the ability to export. When exporting, you have three delimiter options: comma (CSV), tab, or space.
-* The _Status History_ window has a new, cleaner look with a custom window border.
-* Added a _clear_ button to the filter box on the _Status History_ window.
-* Auto-scrolling now pauses while clicking (and holding) the scrollbar within each probe window. The ability to completely toggle auto-scrolling is planned.
-* Various minor visual style updates.
-
+- Added CSV/tab/space export and clear filter button to the Status History window.
+- Auto-scrolling pauses while holding the scrollbar.
 
 ### Version 1.3.18
-* Fix for crashes and performance issues. Issue #70 and Issue #72. Ping output text is no longer selectable. Selectable text was added in version 1.3.15 and this has been causing problems. I will look for another way to reintroduce selectable text in a later version. For now, you can click the icon to open a probe in a separate window and the separate window has selectable text.
-* Popup notification window now scales its size to match its contents. Issue #67.
-* Add option to enable SSL/TLS for email notifications. Issue #73.
-
+- Performance and crash fixes (#70, #72); popup notification scaling (#67); SSL/TLS option for email notifications (#73).
 
 ### Version 1.3.17
-* Fix: Windows XP/7 would crash when opening the Status History window. This was due to an incompatible reference added in 1.3.16.
-* Status History window now has filters. Type in the box to filter by name or address. The different status types are filterable as well: ups, downs, starts, and stops.
-* When a system error is encountered while pinging (example: network interface disabled in Windows), vmPing will mark as lost and continue ping attempts. Previously, the pinging would stop entirely.
-* Code signed! I purchased a 3-year certificate with your contributions. The pre-compiled binary on this release and all future releases should be code signed. This will get rid of Windows Smart Screen warnings, untrusted publisher errors, and false flagging by antivirus vendors that alert on unsigned executables. You might still see Smart Screen warnings for now since it's reputation-based and this is a brand new cert.
-
+- Windows XP/7 Status History fix; Status History filters; continuous pinging on network errors; code signing.
 
 ### Version 1.3.16
-* Fix: Command line arguments now take precedence over your startup configuration.
-* Fix: When changing the title of a favorite, you are now given a warning if the new title already exists.
-* The text in each probe window is now selectable. Right-click or CTRL-C to copy. Scrolling is paused while text is selected. Select text from left to right. Selecting text from right to left will not work properly while the probe is active.
-* Probe starts and stops are now recorded to the Status History window.
-* New Status History window. The data is now displayed as a sortable grid. Filtering and additional options will be included in the next release.
-* Keyboard shortcut, F12, opens the Status History window.
-* Custom, slimmer, scroll bar style for the probe windows.
-* The blinking animation on the stats line when a response is recorded is now much more subtle.
-* Stats previously only updated when a response was received or lost. Stats now also update each time a probe is sent.
-* Keyboard shortcuts for buttons on the Manage Aliases and Manage Favorites windows.
-* Minor style changes to look of the Manage Aliases and Manage Favorites windows.
-* Minor style changes to most Windows controls (tab items, drop down boxes, check boxes, radio buttons, text boxes, buttons, etc). Styles should now be more consistent throughout the application.
-
+- CLI precedence over startup config; Status History window (`F12`); slimmer scrollbars and updated control styles.
 
 ### Version 1.3.15
-* __Startup mode__. You can now configure how vmPing starts. Choose between a blank window (this is the normal, default mode), show the list input window, or load a favorite. For the blank window, you can also set the number of blank probes and initial column count. You will find startup mode settings on the General tab in the Options window. Don't forget to select *Save as vmPing defaults* to make your settings persist.
-* When you open the list input window, it now pre-populates with the addresses of the current pings.
-* Forced uppercase has been removed from all text boxes.
-* Dates and times should now display formatted according to your set region in Windows.
-
+- Startup mode configuration; regional date/time formatting.
 
 ### Version 1.3.14
-* __Portable mode.__ Previously, your configuration file had to be stored at %LocalAppData%\vmPing\vmPing.xml. The configuration file includes all favorites, aliases, and default settings for the application. Now vmPing.xml can reside in the same folder as the application, making everything easily portable. Additionally for new users, a simple prompt is displayed if you do anything that would require saving an initial config file. The prompt informs of config file creation, and gives an opportunity to select portable mode if you want your config file created alongside vmPing.exe.
-* There's a whole new look to the traceroute window. Check it out. An MTR feature isn't there yet, but should follow in a future release.
+- Portable mode support (`vmPing.xml` next to `vmPing.exe`); refreshed traceroute window.
 
+</details>
 
+## Credits & License
 
-Features
---------
-* Quickly and easily ping multiple hosts.
-* Color coding allows you to instantly determine the status of each host.  Green means up.  Red means down.  Orange means error.
-* Each host monitor dynamically resizes and scales with the applications window.
-* Options to configure the interval between each ping, the timeout, TTL, and message size.
-* Monitor TCP ports.  vmPing will continuously connect to a given TCP port and will display whether the port is open or closed.  Enter _HOSTNAME:PORT_ for the hostname.  Example -  _WebserverA:80_
-* Option to log everything to a text file.
-* Option to log only status changes to a text file.  A status change is when a host you are pinging goes down, or a down host comes back up.
-* Popup notifications to alert you of status changes.
-* Email notifications on status changes.
-* All colors can be customized.
-* Favorites.  Easily save a collections of hosts to be recalled instantly at a later time.
-* Aliases.  You can assign a friendly display name for any given host.
-* Traceroute.  For the hostname, enter _T/HOSTNAME_ to perform a traceroute.
-* DNS forward and reverse lookups.  For the hostname, enter _D/NAME_OR_IP_ to perform a DNS lookup.
-* Specify any number of hosts from the command line to instantly begin pinging when the application opens.
-* Specify a file containing a list of hosts to load and instantly ping when the application launches.
-* Command line usage:
-  * vmPing.exe [-i interval] [-w timeout] [`<target_host>`...] [`<file_to_load>`...]
+vmPing-Neo is based on [vmPing](https://github.com/R-Smith/vmPing) created by Ryan Smith. See [`LICENSE`](LICENSE) for license details.
 
-
-Donations
----------
-If this tool has been useful to you, consider donating using PayPal.
-[![Donate to this project using PayPal](https://img.shields.io/badge/Donate-PayPal-green.svg?style=flat)](https://paypal.me/SmithRyn/15)
+If you would like to support the original upstream project:
+[![Donate to upstream vmPing using PayPal](https://img.shields.io/badge/Donate-PayPal-green.svg?style=flat)](https://paypal.me/SmithRyn/15)
+[![Join the upstream Discord chat](https://img.shields.io/discord/817276291262447697.svg?style=flat)](https://discord.gg/Guf66Zk6US)
