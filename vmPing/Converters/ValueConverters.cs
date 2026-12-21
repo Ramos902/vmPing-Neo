@@ -252,6 +252,55 @@ namespace vmPing.Converters
         }
     }
 
+    /// <summary>
+    /// Computes a responsive hostname/alias font size from card width, card height,
+    /// and displayed text length so long names stay readable without unnecessary ellipsis.
+    /// </summary>
+    public class ResponsiveHostnameFontSizeConverter : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (values == null || values.Length < 4
+                || !(values[0] is double cardWidth) || double.IsNaN(cardWidth) || cardWidth <= 0
+                || !(values[1] is double cardHeight) || double.IsNaN(cardHeight) || cardHeight <= 0)
+            {
+                return 13.0;
+            }
+
+            string displayAlias = values[2] as string;
+            string hostLine = values[3] as string;
+            string text = !string.IsNullOrWhiteSpace(displayAlias)
+                ? displayAlias.Trim()
+                : (hostLine ?? string.Empty).Trim();
+
+            // Base ceiling based on both height and width of the card.
+            double maxSize;
+            if (cardHeight >= 150 && cardWidth >= 240) maxSize = 16.0;
+            else if (cardHeight >= 105 && cardWidth >= 190) maxSize = 14.0;
+            else if (cardHeight >= 80 && cardWidth >= 145) maxSize = 12.5;
+            else maxSize = 11.5;
+
+            if (text.Length == 0)
+            {
+                return maxSize;
+            }
+
+            // Reserve space for status glyph, probe type tag, button, and padding.
+            double chromeWidth = cardWidth > 300 ? 110.0 : 66.0;
+            double availableTextWidth = Math.Max(40.0, cardWidth - chromeWidth);
+
+            // Estimate average glyph width (~0.62em for SemiBold uppercase Segoe UI).
+            double fitSize = availableTextWidth / (text.Length * 0.62);
+            double clamped = Math.Max(9.5, Math.Min(maxSize, fitSize));
+            return Math.Round(clamped * 2.0) / 2.0;
+        }
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+        {
+            return null;
+        }
+    }
+
     public class ButtonTextVisibilityConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

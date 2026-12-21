@@ -154,8 +154,8 @@ namespace vmPing.Controls
             }
 
             const double padX = 4;
-            const double padTop = 5;
-            const double padBottom = 4;
+            double padTop = height < 26 ? 3 : 5;
+            double padBottom = height < 26 ? 3 : 4;
             double plotWidth = width - padX * 2;
             double plotHeight = height - padTop - padBottom;
             if (plotWidth <= 2 || plotHeight <= 2)

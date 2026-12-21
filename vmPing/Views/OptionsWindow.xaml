@@ -508,7 +508,8 @@
 
             <!-- Tab: Sounds -->
             <TabItem Header="Sounds" Name="AudioAlertTab">
-                <DockPanel Margin="20,0" LastChildFill="False">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel Margin="20,0,20,15" LastChildFill="False">
 
                     <!-- Header -->
                     <TextBlock DockPanel.Dock="Top"
@@ -561,6 +562,32 @@
                                     Content="Play"
                                     IsEnabled="{Binding Text, ElementName=AudioDownFilePath, Converter={StaticResource StringLengthToBoolConverter}}"/>
                         </StackPanel>
+
+                        <!-- Intermittent repeat while any host stays down -->
+                        <DockPanel LastChildFill="False" Margin="0,12,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsAudioDownRepeatEnabled"
+                                      Content="Repeat sound intermittently until all hosts recover"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Intermittent down alert">
+                                <TextBlock>
+                                    Keeps playing the down alert sound at the chosen interval while at least one host remains offline.
+                                    <LineBreak/>
+                                    <LineBreak/>
+                                    Stops automatically when all hosts recover, or press Ctrl+M to silence the current outage.
+                                </TextBlock>
+                            </Label>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="22,6,0,0"
+                                    IsEnabled="{Binding IsChecked, ElementName=IsAudioDownRepeatEnabled}">
+                            <TextBlock Text="Repeat every"/>
+                            <TextBox Name="AudioDownRepeatInterval"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     Width="60"
+                                     Margin="8,0"
+                                     MaxLength="4"/>
+                            <TextBlock Text="seconds"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- Host up: checkbox, file, then browse and play -->
@@ -609,7 +636,8 @@
                                     IsEnabled="{Binding Text, ElementName=AudioUpFilePath, Converter={StaticResource StringLengthToBoolConverter}}"/>
                         </StackPanel>
                     </StackPanel>
-                </DockPanel>
+                    </DockPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- Tab: Logging -->
@@ -1026,6 +1054,15 @@
                                       Content="Space between probes"/>
                             <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Space between probes">
                                 Add a small gap between probes and round their corners. Turn it off to fit probes edge to edge, with a thin line between them.
+                            </Label>
+                        </DockPanel>
+                        <!-- Pulse animation around down hosts -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsDownPulseAnimationEnabled"
+                                      Content="Pulse border around down hosts"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Pulse border around down hosts">
+                                Highlight offline hosts with a continuous pulsing red border until they recover.
                             </Label>
                         </DockPanel>
                     </DockPanel>

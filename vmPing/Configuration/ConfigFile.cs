@@ -138,6 +138,7 @@ namespace vmPing.Configuration
                 WriteSafely(path => File.WriteAllText(path, xmlText, new UTF8Encoding(false)));
                 Load();
                 ThemeManager.SetMode(ApplicationOptions.Theme);
+                DownAlertManager.RefreshSettings();
                 errorMessage = null;
                 return true;
             }
@@ -157,6 +158,7 @@ namespace vmPing.Configuration
                 WriteDefaultDocument();
                 Load();
                 ThemeManager.SetMode(ApplicationOptions.Theme);
+                DownAlertManager.RefreshSettings();
                 errorMessage = null;
                 return true;
             }
@@ -389,6 +391,8 @@ namespace vmPing.Configuration
                 Node("AudioUpFilePath", ApplicationOptions.AudioUpFilePath),
                 Node("IsAudioDownAlertEnabled", ApplicationOptions.IsAudioDownAlertEnabled),
                 Node("AudioDownFilePath", ApplicationOptions.AudioDownFilePath),
+                Node("IsAudioDownRepeatEnabled", ApplicationOptions.IsAudioDownRepeatEnabled),
+                Node("AudioDownRepeatIntervalSeconds", ApplicationOptions.AudioDownRepeatIntervalSeconds),
                 Node("LogFolder", ApplicationOptions.LogFolder),
                 Node("IsLogOutputEnabled", ApplicationOptions.IsLogOutputEnabled),
                 Node("IsLogStatusChangesEnabled", ApplicationOptions.IsLogStatusChangesEnabled),
@@ -403,7 +407,8 @@ namespace vmPing.Configuration
                 Node("IsProbeSpacingEnabled", ApplicationOptions.IsProbeSpacingEnabled),
                 Node("IsModernCardStyleEnabled", ApplicationOptions.IsModernCardStyleEnabled),
                 Node("IsChartVisible", ApplicationOptions.IsChartVisible),
-                Node("IsCompactModeEnabled", ApplicationOptions.IsCompactModeEnabled)
+                Node("IsCompactModeEnabled", ApplicationOptions.IsCompactModeEnabled),
+                Node("IsDownPulseAnimationEnabled", ApplicationOptions.IsDownPulseAnimationEnabled)
             );
         }
 
@@ -661,6 +666,8 @@ namespace vmPing.Configuration
             ApplyBool("IsAudioDownAlertEnabled", v => ApplicationOptions.IsAudioDownAlertEnabled = v, options);
             ApplyString("AudioUpFilePath", v => ApplicationOptions.AudioUpFilePath = v, options);
             ApplyString("AudioDownFilePath", v => ApplicationOptions.AudioDownFilePath = v, options);
+            ApplyBool("IsAudioDownRepeatEnabled", v => ApplicationOptions.IsAudioDownRepeatEnabled = v, options);
+            ApplyInt("AudioDownRepeatIntervalSeconds", 1, 3600, v => ApplicationOptions.AudioDownRepeatIntervalSeconds = v, options);
             // For compatibility with version 1.4.0 and lower, which had a separate path for each log.
             // The ping output folder is used if set, else the status log file's folder.
             ApplyString("LogStatusChangesPath", v => ApplicationOptions.LogFolder = GetFolderOrNull(v) ?? ApplicationOptions.LogFolder, options);
@@ -679,6 +686,7 @@ namespace vmPing.Configuration
             ApplyBool("IsModernCardStyleEnabled", v => ApplicationOptions.IsModernCardStyleEnabled = v, options);
             ApplyBool("IsChartVisible", v => ApplicationOptions.IsChartVisible = v, options);
             ApplyBool("IsCompactModeEnabled", v => ApplicationOptions.IsCompactModeEnabled = v, options);
+            ApplyBool("IsDownPulseAnimationEnabled", v => ApplicationOptions.IsDownPulseAnimationEnabled = v, options);
 
             // Loaded last, since a value that can't be decrypted stops the load with an error.
             if (options.TryGetValue("EmailUser", out string emailUser) && emailUser.Length > 0)

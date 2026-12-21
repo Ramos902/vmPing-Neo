@@ -1,7 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
-using System.Media;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -259,31 +258,13 @@ namespace vmPing.Probes
                 }
             }
 
-            if (ApplicationOptions.IsAudioDownAlertEnabled && status.Status == ProbeStatus.Down)
+            if (status.Status == ProbeStatus.Down)
             {
-                ApplicationOptions.IsAudioDownAlertEnabled = PlayAudio(ApplicationOptions.AudioDownFilePath);
+                DownAlertManager.NotifyHostDown(this);
             }
-            else if (ApplicationOptions.IsAudioUpAlertEnabled && status.Status == ProbeStatus.Up)
+            else if (status.Status == ProbeStatus.Up)
             {
-                ApplicationOptions.IsAudioUpAlertEnabled = PlayAudio(ApplicationOptions.AudioUpFilePath);
-            }
-        }
-
-        // Returns false if the file could not be played.
-        private bool PlayAudio(string path)
-        {
-            try
-            {
-                using (SoundPlayer player = new SoundPlayer(path))
-                {
-                    player.Play();
-                }
-                return true;
-            }
-            catch (Exception ex)
-            {
-                ShowError($"Failed to play audio file. Audio alerts have been disabled. Error: {ex.Message}");
-                return false;
+                DownAlertManager.PlayUpAlert();
             }
         }
 

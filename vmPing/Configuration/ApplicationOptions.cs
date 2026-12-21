@@ -42,6 +42,8 @@ namespace vmPing.Configuration
         public static bool IsAudioDownAlertEnabled { get; set; } = false;
         public static string AudioUpFilePath { get; set; }
         public static string AudioDownFilePath { get; set; }
+        public static bool IsAudioDownRepeatEnabled { get; set; } = true;
+        public static int AudioDownRepeatIntervalSeconds { get; set; } = 10;
 
         // Logging.
         public static string LogFolder { get; set; }
@@ -80,6 +82,7 @@ namespace vmPing.Configuration
         public static bool IsModernCardStyleEnabled { get; set; } = true;
         public static bool IsChartVisible { get; set; } = true;
         public static bool IsCompactModeEnabled { get; set; } = false;
+        public static bool IsDownPulseAnimationEnabled { get; set; } = true;
 
         static ApplicationOptions()
         {
@@ -121,6 +124,8 @@ namespace vmPing.Configuration
             IsAudioDownAlertEnabled = false;
             AudioUpFilePath = null;
             AudioDownFilePath = null;
+            IsAudioDownRepeatEnabled = true;
+            AudioDownRepeatIntervalSeconds = 10;
 
             LogFolder = null;
             IsLogOutputEnabled = false;
@@ -151,6 +156,7 @@ namespace vmPing.Configuration
             IsModernCardStyleEnabled = true;
             IsChartVisible = true;
             IsCompactModeEnabled = false;
+            IsDownPulseAnimationEnabled = true;
 
             UpdatePingOptions();
         }

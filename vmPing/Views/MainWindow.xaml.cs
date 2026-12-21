@@ -26,6 +26,24 @@ namespace vmPing.Views
         private object _dragHandle;
         private Point _dragStartPoint;
         private Probe _draggedProbe;
+        private bool _isFullScreen;
+        private WindowState _preFullScreenWindowState;
+        private WindowStyle _preFullScreenWindowStyle;
+        private ResizeMode _preFullScreenResizeMode;
+        private Rect _preFullScreenBounds;
+
+        public static readonly DependencyProperty IsDownPulseEnabledProperty =
+            DependencyProperty.Register(
+                nameof(IsDownPulseEnabled),
+                typeof(bool),
+                typeof(MainWindow),
+                new PropertyMetadata(true));
+
+        public bool IsDownPulseEnabled
+        {
+            get => (bool)GetValue(IsDownPulseEnabledProperty);
+            set => SetValue(IsDownPulseEnabledProperty, value);
+        }
 
         public static readonly RoutedCommand OptionsCommand = new RoutedCommand();
         public static readonly RoutedCommand StartStopCommand = new RoutedCommand();
@@ -36,6 +54,8 @@ namespace vmPing.Views
         public static readonly RoutedCommand AddProbeCommand = new RoutedCommand();
         public static readonly RoutedCommand MultiInputCommand = new RoutedCommand();
         public static readonly RoutedCommand StatusHistoryCommand = new RoutedCommand();
+        public static readonly RoutedCommand FullScreenCommand = new RoutedCommand();
+        public static readonly RoutedCommand SilenceAlarmCommand = new RoutedCommand();
 
         public MainWindow()
         {
@@ -46,7 +66,9 @@ namespace vmPing.Views
                 RefreshProbeColors();
                 RefreshProbeSpacing();
                 RefreshQuickThemeMenu();
+                RefreshAlarmMenu();
             };
+            DownAlertManager.StateChanged += DownAlertManager_StateChanged;
             ProbeTypeMenu.CustomPopupPlacementCallback = PlaceProbeTypeMenu;
             InitializeApplication();
         }
@@ -122,6 +144,12 @@ namespace vmPing.Views
             }
 
             RefreshColumnCount();
+            RefreshResponsiveCardLayout();
+
+            if (CommandLine.HasFullScreenArgument() && WindowState != WindowState.Minimized)
+            {
+                EnterFullScreen();
+            }
 
             // Started minimized with minimize to tray on: move to the tray now that the window exists.
             if (WindowState == WindowState.Minimized && ApplicationOptions.IsMinimizeToTrayEnabled)
@@ -153,6 +181,7 @@ namespace vmPing.Views
             RefreshProbeSpacing();
             RefreshViewModes();
             RefreshQuickThemeMenu();
+            RefreshAlarmMenu();
 
             // Set always on top state.
             Topmost = ApplicationOptions.IsAlwaysOnTopEnabled;
@@ -196,18 +225,248 @@ namespace vmPing.Views
 
         private void RefreshViewModes()
         {
+            ToggleFullScreenMenu.IsChecked = _isFullScreen;
             ToggleChartsMenu.IsChecked = ApplicationOptions.IsChartVisible;
             ToggleCompactMenu.IsChecked = ApplicationOptions.IsCompactModeEnabled;
             ToggleModernCardsMenu.IsChecked = ApplicationOptions.IsModernCardStyleEnabled;
+            ToggleDownPulseMenu.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
+            IsDownPulseEnabled = ApplicationOptions.IsDownPulseAnimationEnabled;
 
-            Resources["Probe.ChartVisibility"] = ApplicationOptions.IsChartVisible ? Visibility.Visible : Visibility.Collapsed;
-            Resources["Probe.ChartHeight"] = ApplicationOptions.IsCompactModeEnabled ? 28.0 : 44.0;
-            Resources["Probe.SparklineMargin"] = ApplicationOptions.IsCompactModeEnabled
-                ? new Thickness(6, 0, 6, 2)
-                : new Thickness(8, 0, 8, 4);
             Resources["Probe.ModernChromeVisibility"] = ApplicationOptions.IsModernCardStyleEnabled
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+
+            RefreshResponsiveCardLayout();
+        }
+
+        private void ProbeItemsControl_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            RefreshResponsiveCardLayout();
+        }
+
+        private void ProbeItemsControl_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (_isFullScreen && MainMenuBar.Visibility == Visibility.Visible)
+            {
+                MainMenuBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>
+        /// Dynamically scales card padding, typography, chart height, and optional sections
+        /// based on each card's actual cell dimensions so text and stats never clip.
+        /// </summary>
+        private void RefreshResponsiveCardLayout()
+        {
+            if (ProbeItemsControl == null)
+            {
+                return;
+            }
+
+            int count = Math.Max(1, _probes.Count);
+            int columns = ColumnCount?.Tag is int tagCols && tagCols > 0
+                ? tagCols
+                : Math.Max(1, Math.Min(count, (int)(ColumnCount?.Value ?? 2)));
+            int rows = Math.Max(1, (count + columns - 1) / columns);
+
+            double availableWidth = ProbeItemsControl.ActualWidth;
+            double availableHeight = ProbeItemsControl.ActualHeight;
+            if (availableWidth <= 0 || availableHeight <= 0)
+            {
+                // Fallback before first layout pass.
+                availableWidth = Math.Max(360, ActualWidth > 0 ? ActualWidth : Width);
+                availableHeight = Math.Max(200, (ActualHeight > 0 ? ActualHeight : Height) - 60);
+            }
+
+            double cellWidth = availableWidth / columns;
+            double cellHeight = availableHeight / rows;
+
+            bool isCompact = ApplicationOptions.IsCompactModeEnabled;
+            bool chartsEnabled = ApplicationOptions.IsChartVisible;
+
+            // Show the full scrolling ping log only when cards have enough room for header + chart + log + stats + footer.
+            bool showPingLog = !chartsEnabled
+                ? cellHeight >= 105
+                : cellHeight >= (isCompact ? 148 : 162);
+
+            // Auto-hide the chart only when the card is too short to fit header + chart + stats + footer cleanly.
+            bool showChart = chartsEnabled && cellHeight >= 76;
+            bool showStats = cellHeight >= 58;
+            bool showAvgLatency = cellWidth >= 165;
+
+            bool isUltraDense = cellHeight < 98;
+            bool isDense = isCompact || cellHeight < 138;
+
+            Resources["Probe.AccentHeight"] = isDense ? 2.0 : 3.0;
+            Resources["Probe.BadgeMargin"] = isUltraDense
+                ? new Thickness(3, 1, 3, 1)
+                : (isDense ? new Thickness(3, 2, 3, 2) : new Thickness(4, 4, 4, 4));
+            Resources["Probe.BadgePadding"] = isDense ? new Thickness(5, 1, 5, 1) : new Thickness(7, 2, 7, 2);
+            Resources["Probe.BadgeFontSize"] = isUltraDense ? 8.5 : (isDense ? 9.5 : 10.0);
+
+            Resources["Probe.LatencyFontSize"] = isUltraDense ? 10.0 : (isDense ? 11.0 : 12.0);
+            Resources["Probe.AvgLatencyFontSize"] = isDense ? 9.5 : 10.5;
+            Resources["Probe.AvgLatencyVisibility"] = showAvgLatency ? Visibility.Visible : Visibility.Collapsed;
+
+            Resources["Probe.ChartVisibility"] = showChart ? Visibility.Visible : Visibility.Collapsed;
+            Resources["Probe.OutputLogVisibility"] = showPingLog ? Visibility.Visible : Visibility.Collapsed;
+
+            // When the ping log is hidden, let the sparkline span both middle rows and stretch smoothly to fit.
+            if (showChart && !showPingLog)
+            {
+                Resources["Probe.ChartRowSpan"] = 2;
+                Resources["Probe.ChartHeight"] = double.NaN;
+                Resources["Probe.SparklineMargin"] = isUltraDense
+                    ? new Thickness(5, 0, 5, 1)
+                    : new Thickness(6, 1, 6, 2);
+            }
+            else
+            {
+                Resources["Probe.ChartRowSpan"] = 1;
+                Resources["Probe.ChartHeight"] = isCompact ? 28.0 : 42.0;
+                Resources["Probe.SparklineMargin"] = isCompact
+                    ? new Thickness(6, 0, 6, 2)
+                    : new Thickness(8, 0, 8, 4);
+            }
+
+            Resources["Probe.StatsVisibility"] = showStats ? Visibility.Visible : Visibility.Collapsed;
+            Resources["Probe.StatsFontSize"] = isUltraDense ? 9.5 : (isDense ? 10.5 : 11.5);
+            Resources["Probe.StatsMargin"] = isUltraDense
+                ? new Thickness(5, 1, 5, 1)
+                : (isDense ? new Thickness(6, 1.5, 6, 2) : new Thickness(8, 3, 8, 3));
+
+            Resources["Probe.FooterButtonMargin"] = isUltraDense
+                ? new Thickness(2, 1, 2, 1)
+                : (isDense ? new Thickness(3, 2, 3, 2) : new Thickness(4, 3, 4, 3));
+            Resources["Probe.FooterButtonPadding"] = isUltraDense
+                ? new Thickness(5, 0, 5, 0)
+                : (isDense ? new Thickness(7, 0, 7, 0) : new Thickness(10, 0, 10, 0));
+            Resources["Probe.FooterIconSize"] = isUltraDense ? 11.0 : (isDense ? 12.0 : 14.0);
+            Resources["Probe.FooterIconMargin"] = isUltraDense
+                ? new Thickness(0, 2, 0, 2)
+                : (isDense ? new Thickness(0, 3, 0, 3) : new Thickness(0, 5, 0, 5));
+            Resources["Probe.FooterGlyphSize"] = isUltraDense ? 11.0 : (isDense ? 12.0 : 13.0);
+        }
+
+        private void ToggleFullScreen_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleFullScreen();
+        }
+
+        private void FullScreenExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            ToggleFullScreen();
+        }
+
+        private void ToggleFullScreen()
+        {
+            if (_isFullScreen)
+            {
+                ExitFullScreen();
+            }
+            else
+            {
+                EnterFullScreen();
+            }
+        }
+
+        private void EnterFullScreen()
+        {
+            if (_isFullScreen)
+            {
+                return;
+            }
+
+            _preFullScreenWindowState = WindowState;
+            _preFullScreenWindowStyle = WindowStyle;
+            _preFullScreenResizeMode = ResizeMode;
+            _preFullScreenBounds = WindowState == WindowState.Normal
+                ? new Rect(Left, Top, ActualWidth, ActualHeight)
+                : RestoreBounds;
+
+            _isFullScreen = true;
+
+            // Reset to Normal first when already Maximized so WPF covers the taskbar on the active monitor.
+            if (WindowState == WindowState.Maximized)
+            {
+                WindowState = WindowState.Normal;
+            }
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+
+            // Float the menu bar as an auto-hiding overlay in Full Screen so probes use 100% of the display.
+            Grid.SetRow(MainMenuBar, 1);
+            MainMenuBar.VerticalAlignment = VerticalAlignment.Top;
+            MainMenuBar.Visibility = Visibility.Collapsed;
+            FullScreenHoverTrigger.Visibility = Visibility.Visible;
+            ExitFullScreenMenu.Visibility = Visibility.Visible;
+            ToggleFullScreenMenu.IsChecked = true;
+
+            RefreshResponsiveCardLayout();
+        }
+
+        private void ExitFullScreen()
+        {
+            if (!_isFullScreen)
+            {
+                return;
+            }
+
+            _isFullScreen = false;
+
+            FullScreenHoverTrigger.Visibility = Visibility.Collapsed;
+            ExitFullScreenMenu.Visibility = Visibility.Collapsed;
+            Grid.SetRow(MainMenuBar, 0);
+            MainMenuBar.VerticalAlignment = VerticalAlignment.Stretch;
+            MainMenuBar.Visibility = Visibility.Visible;
+            ToggleFullScreenMenu.IsChecked = false;
+
+            WindowState = WindowState.Normal;
+            WindowStyle = _preFullScreenWindowStyle;
+            ResizeMode = _preFullScreenResizeMode;
+            if (!_preFullScreenBounds.IsEmpty && _preFullScreenBounds.Width > 0 && _preFullScreenBounds.Height > 0)
+            {
+                Left = _preFullScreenBounds.Left;
+                Top = _preFullScreenBounds.Top;
+                Width = _preFullScreenBounds.Width;
+                Height = _preFullScreenBounds.Height;
+            }
+            WindowState = _preFullScreenWindowState;
+
+            RefreshResponsiveCardLayout();
+        }
+
+        private void FullScreenHoverTrigger_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (_isFullScreen)
+            {
+                MainMenuBar.Visibility = Visibility.Visible;
+            }
+        }
+
+        private void MainMenuBar_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (!_isFullScreen)
+            {
+                return;
+            }
+
+            // Keep the menu bar visible while any top-level dropdown is open.
+            bool anySubmenuOpen = MainMenuBar.Items.OfType<MenuItem>().Any(m => m.IsSubmenuOpen);
+            if (!anySubmenuOpen)
+            {
+                MainMenuBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_isFullScreen && e.Key == Key.Escape && !ProbeTypeMenu.IsOpen)
+            {
+                ExitFullScreen();
+                e.Handled = true;
+            }
         }
 
         private void RefreshQuickThemeMenu()
@@ -243,6 +502,53 @@ namespace vmPing.Views
             RefreshViewModes();
             RefreshProbeColors();
             TrySaveVisualPreferences();
+        }
+
+        private void ToggleDownPulse_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsDownPulseAnimationEnabled = ToggleDownPulseMenu.IsChecked;
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
+        private void DownAlertManager_StateChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(RefreshAlarmMenu));
+        }
+
+        private void RefreshAlarmMenu()
+        {
+            if (SilenceAlarmMenu == null)
+            {
+                return;
+            }
+
+            if (!DownAlertManager.IsRepeatAlarmActive)
+            {
+                SilenceAlarmMenu.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            int downCount = DownAlertManager.DownCount;
+            bool isSilenced = DownAlertManager.IsSilenced;
+            string hostWord = downCount == 1 ? "down" : "down";
+
+            SilenceAlarmMenu.Visibility = Visibility.Visible;
+            SilenceAlarmMenu.Header = isSilenced
+                ? $"Alarm Silenced ({downCount} {hostWord})"
+                : $"Silence Alarm ({downCount} {hostWord})";
+            SilenceAlarmMenu.Foreground = (System.Windows.Media.Brush)FindResource(
+                isSilenced ? "Theme.Text.Secondary" : "Theme.Status.Accent.Down");
+        }
+
+        private void SilenceAlarm_Click(object sender, RoutedEventArgs e)
+        {
+            DownAlertManager.ToggleSilence();
+        }
+
+        private void SilenceAlarmExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            DownAlertManager.ToggleSilence();
         }
 
         private void QuickTheme_Click(object sender, RoutedEventArgs e)
@@ -281,6 +587,7 @@ namespace vmPing.Views
             ColumnCount.Tag = ColumnCount.Value > _probes.Count
                 ? _probes.Count
                 : (int)ColumnCount.Value;
+            RefreshResponsiveCardLayout();
         }
 
         private void InitializeCommandBindings()
@@ -294,10 +601,18 @@ namespace vmPing.Views
             CommandBindings.Add(new CommandBinding(AddProbeCommand, AddProbeExecute));
             CommandBindings.Add(new CommandBinding(MultiInputCommand, MultiInputWindowExecute));
             CommandBindings.Add(new CommandBinding(StatusHistoryCommand, StatusHistoryExecute));
+            CommandBindings.Add(new CommandBinding(FullScreenCommand, FullScreenExecute));
+            CommandBindings.Add(new CommandBinding(SilenceAlarmCommand, SilenceAlarmExecute));
             
             InputBindings.Add(new InputBinding(
                 OptionsCommand,
                 new KeyGesture(Key.F10)));
+            InputBindings.Add(new InputBinding(
+                FullScreenCommand,
+                new KeyGesture(Key.F11)));
+            InputBindings.Add(new InputBinding(
+                SilenceAlarmCommand,
+                new KeyGesture(Key.M, ModifierKeys.Control)));
             InputBindings.Add(new InputBinding(
                 StartStopCommand,
                 new KeyGesture(Key.F5)));
@@ -505,6 +820,7 @@ namespace vmPing.Views
                 // Stop/cancel active probe.
                 probe.StartStop();
             }
+            DownAlertManager.UnregisterProbe(probe);
             _probes.Remove(probe);
             RefreshColumnCount();
         }
@@ -583,10 +899,18 @@ namespace vmPing.Views
         {
             try
             {
-                System.Diagnostics.Process p = new System.Diagnostics.Process();
-                p.StartInfo.FileName =
-                    System.Reflection.Assembly.GetExecutingAssembly().Location;
-                p.Start();
+                string executablePath = Environment.ProcessPath
+                    ?? Process.GetCurrentProcess().MainModule?.FileName;
+                if (string.IsNullOrEmpty(executablePath))
+                {
+                    throw new InvalidOperationException("Unable to determine the vmPing executable path.");
+                }
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = executablePath,
+                    UseShellExecute = true
+                });
             }
 
             catch (Exception ex)
@@ -630,6 +954,7 @@ namespace vmPing.Views
                 RefreshGuiState();
                 RefreshProbeColors();
                 RefreshTrayIcon();
+                DownAlertManager.RefreshSettings();
             }
         }
 
@@ -652,6 +977,7 @@ namespace vmPing.Views
             }
             _probes.Clear();
             Probe.ActiveCount = 0;
+            DownAlertManager.Clear();
         }
 
         private void LoadFavorites()
@@ -1108,6 +1434,8 @@ namespace vmPing.Views
             System.Windows.Forms.ToolStripMenuItem menuExit = new System.Windows.Forms.ToolStripMenuItem("Exit vmPing");
             menuExit.Click += (s, args) =>
             {
+                DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
+                DownAlertManager.Clear();
                 SaveWindowPlacement();
                 _notifyIcon.Dispose();
                 Application.Current.Shutdown();
@@ -1183,6 +1511,8 @@ namespace vmPing.Views
             }
             else
             {
+                DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
+                DownAlertManager.Clear();
                 SaveWindowPlacement();
                 _notifyIcon?.Dispose();
             }
@@ -1255,10 +1585,12 @@ namespace vmPing.Views
                 return;
             }
 
-            // When maximized or minimized, RestoreBounds holds the normal size and position.
-            Rect bounds = WindowState == WindowState.Normal
-                ? new Rect(Left, Top, ActualWidth, ActualHeight)
-                : RestoreBounds;
+            // When in Full Screen, preserve the window bounds from before entering Full Screen.
+            Rect bounds = _isFullScreen
+                ? _preFullScreenBounds
+                : (WindowState == WindowState.Normal
+                    ? new Rect(Left, Top, ActualWidth, ActualHeight)
+                    : RestoreBounds);
             if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0)
             {
                 return;
@@ -1266,7 +1598,9 @@ namespace vmPing.Views
 
             ApplicationOptions.WindowWidth = (int)bounds.Width;
             ApplicationOptions.WindowHeight = (int)bounds.Height;
-            ApplicationOptions.IsWindowMaximized = WindowState == WindowState.Maximized;
+            ApplicationOptions.IsWindowMaximized = _isFullScreen
+                ? _preFullScreenWindowState == WindowState.Maximized
+                : WindowState == WindowState.Maximized;
             ApplicationOptions.WindowLeft = (int)bounds.Left;
             ApplicationOptions.WindowTop = (int)bounds.Top;
             ConfigFile.SaveWindowPlacement(saveSize, savePosition);

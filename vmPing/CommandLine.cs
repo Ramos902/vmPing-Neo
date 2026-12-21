@@ -25,6 +25,13 @@ namespace vmPing
                 .Any(x => GetOptionName(x) == "minimized");
         }
 
+        public static bool HasFullScreenArgument()
+        {
+            return Environment.GetCommandLineArgs()
+                .Skip(1)
+                .Any(x => GetOptionName(x) == "fullscreen");
+        }
+
         public static List<string> ParseArguments()
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -81,7 +88,8 @@ namespace vmPing
                         break;
 
                     case "minimized":
-                        // Handled before the window is shown. See HasMinimizedArgument.
+                    case "fullscreen":
+                        // Handled during window initialization/load.
                         break;
 
                     case "?":

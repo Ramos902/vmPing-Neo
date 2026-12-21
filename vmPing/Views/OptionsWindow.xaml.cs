@@ -211,6 +211,8 @@ namespace vmPing.Views
         {
             IsAudioDownAlertEnabled.IsChecked = ApplicationOptions.IsAudioDownAlertEnabled;
             AudioDownFilePath.Text = ApplicationOptions.AudioDownFilePath;
+            IsAudioDownRepeatEnabled.IsChecked = ApplicationOptions.IsAudioDownRepeatEnabled;
+            AudioDownRepeatInterval.Text = ApplicationOptions.AudioDownRepeatIntervalSeconds.ToString();
             IsAudioUpAlertEnabled.IsChecked = ApplicationOptions.IsAudioUpAlertEnabled;
             AudioUpFilePath.Text = ApplicationOptions.AudioUpFilePath;
         }
@@ -252,6 +254,7 @@ namespace vmPing.Views
         private void PopulateThemeOptions()
         {
             IsProbeSpacingEnabled.IsChecked = ApplicationOptions.IsProbeSpacingEnabled;
+            IsDownPulseAnimationEnabled.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
 
             // Built-in themes first, followed by custom themes.
             _themes = new ObservableCollection<ColorTheme>(ColorTheme.CreateBuiltInThemes());
@@ -677,6 +680,13 @@ namespace vmPing.Views
                 ShowError("The specified path does not exist. Please enter a valid path.", AudioAlertTab, AudioDownFilePath);
                 return false;
             }
+            if (IsAudioDownAlertEnabled.IsChecked == true
+                && IsAudioDownRepeatEnabled.IsChecked == true
+                && !IsInRange(AudioDownRepeatInterval.Text, 1, 3600))
+            {
+                ShowError("Please enter a repeat interval between 1 and 3600 seconds.", AudioAlertTab, AudioDownRepeatInterval);
+                return false;
+            }
             if (IsAudioUpAlertEnabled.IsChecked == true && !File.Exists(AudioUpFilePath.Text))
             {
                 ShowError("The specified path does not exist. Please enter a valid path.", AudioAlertTab, AudioUpFilePath);
@@ -692,6 +702,11 @@ namespace vmPing.Views
             if (ApplicationOptions.IsAudioDownAlertEnabled)
             {
                 ApplicationOptions.AudioDownFilePath = AudioDownFilePath.Text;
+            }
+            ApplicationOptions.IsAudioDownRepeatEnabled = IsAudioDownRepeatEnabled.IsChecked == true;
+            if (IsInRange(AudioDownRepeatInterval.Text, 1, 3600))
+            {
+                ApplicationOptions.AudioDownRepeatIntervalSeconds = int.Parse(AudioDownRepeatInterval.Text);
             }
 
             ApplicationOptions.IsAudioUpAlertEnabled = IsAudioUpAlertEnabled.IsChecked == true;
@@ -764,6 +779,7 @@ namespace vmPing.Views
         private void SaveThemeOptions()
         {
             ApplicationOptions.IsProbeSpacingEnabled = IsProbeSpacingEnabled.IsChecked == true;
+            ApplicationOptions.IsDownPulseAnimationEnabled = IsDownPulseAnimationEnabled.IsChecked == true;
             ApplicationOptions.CustomThemes = _themes.Where(t => !t.IsBuiltIn).ToList();
 
             // The selected theme sets the built-in mode. A custom theme also sets the probe colors.

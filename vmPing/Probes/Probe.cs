@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows;
 using vmPing.Models;
 using vmPing.Properties;
+using vmPing.Services;
 using vmPing.Views;
 
 namespace vmPing.Probes
@@ -189,8 +190,10 @@ namespace vmPing.Probes
             {
                 if (value != _status)
                 {
+                    ProbeStatus previous = _status;
                     _status = value;
                     OnPropertyChanged();
+                    DownAlertManager.UpdateProbeStatus(this, previous, value);
                 }
             }
         }
