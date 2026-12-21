@@ -25,7 +25,7 @@ namespace vmPing
                       XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
 
             // Apply the light or dark colors, following the Windows setting.
-            ThemeManager.Initialize(ThemeMode.System);
+            ThemeManager.Initialize(Configuration.ThemeMode.System);
         }
 
         // DEBUG: Use this for testing alternate locales.

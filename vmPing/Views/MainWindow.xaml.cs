@@ -45,6 +45,7 @@ namespace vmPing.Views
             {
                 RefreshProbeColors();
                 RefreshProbeSpacing();
+                RefreshQuickThemeMenu();
             };
             ProbeTypeMenu.CustomPopupPlacementCallback = PlaceProbeTypeMenu;
             InitializeApplication();
@@ -149,6 +150,8 @@ namespace vmPing.Views
             }
 
             RefreshProbeSpacing();
+            RefreshViewModes();
+            RefreshQuickThemeMenu();
 
             // Set always on top state.
             Topmost = ApplicationOptions.IsAlwaysOnTopEnabled;
@@ -172,16 +175,102 @@ namespace vmPing.Views
         private void RefreshProbeSpacing()
         {
             bool isSpaced = ApplicationOptions.IsProbeSpacingEnabled;
-            Resources["Probes.Padding"] = new Thickness(isSpaced ? 2 : 0);
+            bool isCompact = ApplicationOptions.IsCompactModeEnabled;
+            double pad = isSpaced ? (isCompact ? 3 : 6) : 0;
+            double margin = isSpaced ? (isCompact ? 2 : 4) : 0;
+            double radius = isSpaced ? (isCompact ? 6 : 8) : 0;
+            double innerRadius = Math.Max(0, radius - 1);
+
+            Resources["Probes.Padding"] = new Thickness(pad);
             Resources["Probes.Margin"] = isSpaced ? new Thickness(0) : new Thickness(0, 0, -2, -2);
             Resources["Probes.BorderBrush"] = FindResource(isSpaced ? "Theme.Panel.Border" : "Theme.Probe.Divider");
-            Resources["Probe.Margin"] = new Thickness(isSpaced ? 2 : 0);
+            Resources["Probe.Margin"] = new Thickness(margin);
             Resources["Probe.BorderThickness"] = isSpaced ? new Thickness(1) : new Thickness(0, 0, 2, 2);
             // Looked up again when the theme changes, since the brush comes from the theme.
-            Resources["Probe.BorderBrush"] = FindResource(isSpaced ? "Theme.Probe.Border" : "Theme.Probe.Divider");
-            Resources["Probe.CornerRadius"] = new CornerRadius(isSpaced ? 4 : 0);
-            Resources["Probe.TopCornerRadius"] = isSpaced ? new CornerRadius(3, 3, 0, 0) : new CornerRadius(0);
-            Resources["Probe.BottomCornerRadius"] = isSpaced ? new CornerRadius(0, 0, 3, 3) : new CornerRadius(0);
+            Resources["Probe.BorderBrush"] = FindResource(isSpaced ? "Theme.Card.Border" : "Theme.Probe.Divider");
+            Resources["Probe.CornerRadius"] = new CornerRadius(radius);
+            Resources["Probe.TopCornerRadius"] = isSpaced ? new CornerRadius(innerRadius, innerRadius, 0, 0) : new CornerRadius(0);
+            Resources["Probe.BottomCornerRadius"] = isSpaced ? new CornerRadius(0, 0, innerRadius, innerRadius) : new CornerRadius(0);
+        }
+
+        private void RefreshViewModes()
+        {
+            ToggleChartsMenu.IsChecked = ApplicationOptions.IsChartVisible;
+            ToggleCompactMenu.IsChecked = ApplicationOptions.IsCompactModeEnabled;
+            ToggleModernCardsMenu.IsChecked = ApplicationOptions.IsModernCardStyleEnabled;
+
+            Resources["Probe.ChartVisibility"] = ApplicationOptions.IsChartVisible ? Visibility.Visible : Visibility.Collapsed;
+            Resources["Probe.ChartHeight"] = ApplicationOptions.IsCompactModeEnabled ? 28.0 : 44.0;
+            Resources["Probe.SparklineMargin"] = ApplicationOptions.IsCompactModeEnabled
+                ? new Thickness(6, 0, 6, 2)
+                : new Thickness(8, 0, 8, 4);
+            Resources["Probe.ModernChromeVisibility"] = ApplicationOptions.IsModernCardStyleEnabled
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void RefreshQuickThemeMenu()
+        {
+            bool isBuiltIn = string.IsNullOrEmpty(ApplicationOptions.CustomThemeName);
+            ThemeSystemMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.System;
+            ThemeLightMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.Light;
+            ThemeDarkMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.Dark;
+            ThemeNocSlateMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.NocSlate;
+            ThemeNordMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.Nord;
+            ThemeEmeraldMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.Emerald;
+            ThemeHighContrastMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.HighContrast;
+        }
+
+        private void ToggleCharts_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsChartVisible = ToggleChartsMenu.IsChecked;
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
+        private void ToggleCompact_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsCompactModeEnabled = ToggleCompactMenu.IsChecked;
+            RefreshProbeSpacing();
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
+        private void ToggleModernCards_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsModernCardStyleEnabled = ToggleModernCardsMenu.IsChecked;
+            RefreshViewModes();
+            RefreshProbeColors();
+            TrySaveVisualPreferences();
+        }
+
+        private void QuickTheme_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem item && item.Tag is string tag && Enum.TryParse(tag, out Configuration.ThemeMode mode))
+            {
+                ApplicationOptions.CustomThemeName = string.Empty;
+                ApplicationOptions.Theme = mode;
+                ThemeManager.SetMode(mode);
+                RefreshQuickThemeMenu();
+                RefreshProbeColors();
+                RefreshProbeSpacing();
+                TrySaveVisualPreferences();
+            }
+        }
+
+        private static void TrySaveVisualPreferences()
+        {
+            try
+            {
+                if (ConfigFile.Exists())
+                {
+                    ConfigFile.Save();
+                }
+            }
+            catch
+            {
+                // Ignore save errors when toggling quick visual options.
+            }
         }
 
         private void RefreshColumnCount()

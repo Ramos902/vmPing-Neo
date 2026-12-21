@@ -5,14 +5,19 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using vmPing.Configuration;
 using vmPing.Interop;
+using ThemeMode = vmPing.Configuration.ThemeMode;
 
 namespace vmPing.Services
 {
-    // Switches the app between the light and dark color sets.
+    // Switches the app between the built-in color themes.
     public static class ThemeManager
     {
         private const string LightColorsUri = "pack://application:,,,/Themes/Colors.Light.xaml";
         private const string DarkColorsUri = "pack://application:,,,/Themes/Colors.Dark.xaml";
+        private const string NocSlateColorsUri = "pack://application:,,,/Themes/Colors.NocSlate.xaml";
+        private const string NordColorsUri = "pack://application:,,,/Themes/Colors.Nord.xaml";
+        private const string EmeraldColorsUri = "pack://application:,,,/Themes/Colors.Emerald.xaml";
+        private const string HighContrastColorsUri = "pack://application:,,,/Themes/Colors.HighContrast.xaml";
         private const string IconsUri = "pack://application:,,,/Themes/Icons.xaml";
         private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
@@ -21,6 +26,7 @@ namespace vmPing.Services
 
         private static ResourceDictionary s_colors;
         private static ResourceDictionary s_icons;
+        private static string s_currentColorsUri;
 
         public static ThemeMode Mode { get; private set; } = ThemeMode.System;
         public static bool IsDark { get; private set; }
@@ -89,17 +95,69 @@ namespace vmPing.Services
         public static void SetMode(ThemeMode mode)
         {
             Mode = mode;
-            ApplyColors(mode == ThemeMode.Dark || (mode == ThemeMode.System && IsWindowsInDarkMode()));
+            bool isDark;
+            string uri = ResolveThemeUri(mode, out isDark);
+            ApplyColors(uri, isDark);
         }
 
-        private static void ApplyColors(bool isDark)
+        public static string GetThemeDisplayName(ThemeMode mode)
         {
-            if (s_colors != null && isDark == IsDark)
+            switch (mode)
+            {
+                case ThemeMode.Light:
+                    return ColorTheme.LightName;
+                case ThemeMode.Dark:
+                    return ColorTheme.DarkName;
+                case ThemeMode.NocSlate:
+                    return ColorTheme.NocSlateName;
+                case ThemeMode.Nord:
+                    return ColorTheme.NordName;
+                case ThemeMode.Emerald:
+                    return ColorTheme.EmeraldName;
+                case ThemeMode.HighContrast:
+                    return ColorTheme.HighContrastName;
+                default:
+                    return ColorTheme.SystemName;
+            }
+        }
+
+        private static string ResolveThemeUri(ThemeMode mode, out bool isDark)
+        {
+            switch (mode)
+            {
+                case ThemeMode.Light:
+                    isDark = false;
+                    return LightColorsUri;
+                case ThemeMode.Dark:
+                    isDark = true;
+                    return DarkColorsUri;
+                case ThemeMode.NocSlate:
+                    isDark = true;
+                    return NocSlateColorsUri;
+                case ThemeMode.Nord:
+                    isDark = true;
+                    return NordColorsUri;
+                case ThemeMode.Emerald:
+                    isDark = true;
+                    return EmeraldColorsUri;
+                case ThemeMode.HighContrast:
+                    isDark = true;
+                    return HighContrastColorsUri;
+                default:
+                    isDark = IsWindowsInDarkMode();
+                    return isDark ? DarkColorsUri : LightColorsUri;
+            }
+        }
+
+        private static void ApplyColors(string colorsUri, bool isDark)
+        {
+            if (s_colors != null && string.Equals(s_currentColorsUri, colorsUri, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
 
-            s_colors = ReplaceDictionary(s_colors, isDark ? DarkColorsUri : LightColorsUri);
+            s_colors = ReplaceDictionary(s_colors, colorsUri);
+            s_currentColorsUri = colorsUri;
 
             // Icons look up their colors once, when they're created, so load a fresh copy that uses the new colors.
             s_icons = ReplaceDictionary(s_icons, IconsUri);

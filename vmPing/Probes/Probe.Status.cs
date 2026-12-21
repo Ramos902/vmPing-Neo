@@ -84,6 +84,7 @@ namespace vmPing.Probes
         private void HandleNoReply()
         {
             Statistics.Lost++;
+            Statistics.AddTimeout();
             IndeterminateCount++;
 
             if (Status == ProbeStatus.Up || Status == ProbeStatus.LatencyHigh)

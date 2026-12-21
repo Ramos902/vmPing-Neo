@@ -1,26 +1,33 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Dark theme colors. Colors.Light.xaml has the same keys. -->
+    <!-- Modern Dark theme colors -->
 
     <!-- Windows and panels -->
-    <SolidColorBrush x:Key="Theme.Window.Background" Color="#161b22"/>
-    <SolidColorBrush x:Key="Theme.TitleBar.Background" Color="#1c2128"/>
-    <SolidColorBrush x:Key="Theme.Panel.Background" Color="#1c2128"/>
-    <SolidColorBrush x:Key="Theme.Panel.Border" Color="#30363d"/>
+    <SolidColorBrush x:Key="Theme.Window.Background" Color="#11161d"/>
+    <SolidColorBrush x:Key="Theme.TitleBar.Background" Color="#161b22"/>
+    <SolidColorBrush x:Key="Theme.Panel.Background" Color="#161b22"/>
+    <SolidColorBrush x:Key="Theme.Panel.Border" Color="#2a323d"/>
+
+    <!-- Modern cards & sparkline -->
+    <SolidColorBrush x:Key="Theme.Card.Background" Color="#1b222c"/>
+    <SolidColorBrush x:Key="Theme.Card.Footer.Background" Color="#161b22"/>
+    <SolidColorBrush x:Key="Theme.Card.Border" Color="#2c3542"/>
+    <SolidColorBrush x:Key="Theme.Card.Sparkline.Background" Color="#141a22"/>
+    <SolidColorBrush x:Key="Theme.Card.Sparkline.Grid" Color="#24e6edf3"/>
 
     <!-- Text -->
     <SolidColorBrush x:Key="Theme.Text" Color="#e6edf3"/>
-    <SolidColorBrush x:Key="Theme.Text.Secondary" Color="#9da7b3"/>
+    <SolidColorBrush x:Key="Theme.Text.Secondary" Color="#9aa6b2"/>
     <SolidColorBrush x:Key="Theme.Text.Disabled" Color="#6e7681"/>
 
     <!-- Controls: buttons, text boxes, drop-down lists -->
-    <SolidColorBrush x:Key="Theme.Control.Background" Color="#22272e"/>
-    <SolidColorBrush x:Key="Theme.Control.Border" Color="#6e7781"/>
-    <SolidColorBrush x:Key="Theme.Control.Hover.Background" Color="#2d333b"/>
-    <SolidColorBrush x:Key="Theme.Control.Hover.Border" Color="#8b949e"/>
-    <SolidColorBrush x:Key="Theme.Control.Pressed.Background" Color="#1c2128"/>
-    <SolidColorBrush x:Key="Theme.Control.Disabled.Background" Color="#1c2128"/>
-    <SolidColorBrush x:Key="Theme.Control.Disabled.Border" Color="#444c56"/>
+    <SolidColorBrush x:Key="Theme.Control.Background" Color="#222933"/>
+    <SolidColorBrush x:Key="Theme.Control.Border" Color="#3b4452"/>
+    <SolidColorBrush x:Key="Theme.Control.Hover.Background" Color="#2c3440"/>
+    <SolidColorBrush x:Key="Theme.Control.Hover.Border" Color="#566375"/>
+    <SolidColorBrush x:Key="Theme.Control.Pressed.Background" Color="#181e26"/>
+    <SolidColorBrush x:Key="Theme.Control.Disabled.Background" Color="#161b22"/>
+    <SolidColorBrush x:Key="Theme.Control.Disabled.Border" Color="#2a323d"/>
 
     <!-- Default button (OK) -->
     <SolidColorBrush x:Key="Theme.Button.Default.Background" Color="#2f6fd8"/>
@@ -28,53 +35,68 @@
     <SolidColorBrush x:Key="Theme.Button.Default.Hover.Background" Color="#3d7ee6"/>
     <SolidColorBrush x:Key="Theme.Button.Default.Pressed.Background" Color="#255fc0"/>
 
-    <!-- Accent: check marks, keyboard focus, selected tab -->
+    <!-- Accent -->
     <SolidColorBrush x:Key="Theme.Accent" Color="#4493f8"/>
     <SolidColorBrush x:Key="Theme.Glyph.OnAccent" Color="#0a0a0a"/>
     <SolidColorBrush x:Key="Theme.Focus.Ring" Color="#4493f8"/>
     <SolidColorBrush x:Key="Theme.Focus.Glow" Color="#404493f8"/>
 
     <!-- List items and menu items -->
-    <SolidColorBrush x:Key="Theme.Item.Hover.Background" Color="#2d333b"/>
+    <SolidColorBrush x:Key="Theme.Item.Hover.Background" Color="#2a3340"/>
     <SolidColorBrush x:Key="Theme.Item.Selected.Background" Color="#1d3a5c"/>
     <SolidColorBrush x:Key="Theme.Item.Selected.Border" Color="#4493f8"/>
 
     <!-- Menus, drop-downs and popups -->
-    <SolidColorBrush x:Key="Theme.Popup.Background" Color="#22272e"/>
-    <SolidColorBrush x:Key="Theme.Popup.Border" Color="#444c56"/>
+    <SolidColorBrush x:Key="Theme.Popup.Background" Color="#1e252f"/>
+    <SolidColorBrush x:Key="Theme.Popup.Border" Color="#36404e"/>
 
     <!-- Tooltips -->
-    <SolidColorBrush x:Key="Theme.ToolTip.Background" Color="#3d444d"/>
-    <SolidColorBrush x:Key="Theme.ToolTip.Border" Color="#3d444d"/>
+    <SolidColorBrush x:Key="Theme.ToolTip.Background" Color="#2d3643"/>
+    <SolidColorBrush x:Key="Theme.ToolTip.Border" Color="#3d4858"/>
     <SolidColorBrush x:Key="Theme.ToolTip.Text" Color="#f0f6fc"/>
-    <SolidColorBrush x:Key="Theme.ToolTip.Text.Secondary" Color="#d1d7e0"/>
+    <SolidColorBrush x:Key="Theme.ToolTip.Text.Secondary" Color="#c5ced8"/>
 
     <!-- Icons -->
-    <SolidColorBrush x:Key="Theme.Icon" Color="#c5ced8"/>
+    <SolidColorBrush x:Key="Theme.Icon" Color="#c9d4e0"/>
 
-    <!-- Probe border: the outline around each probe with spacing, and the line between probes without it -->
-    <SolidColorBrush x:Key="Theme.Probe.Border" Color="#1fffffff"/>
-    <SolidColorBrush x:Key="Theme.Probe.Divider" Color="#111111"/>
+    <!-- Probe border -->
+    <SolidColorBrush x:Key="Theme.Probe.Border" Color="#2c3542"/>
+    <SolidColorBrush x:Key="Theme.Probe.Divider" Color="#11161d"/>
 
-    <!-- Probe title bar: the band shown on hover, and the grip and button icons -->
-    <SolidColorBrush x:Key="Theme.Probe.TitleBar.Background" Color="#73000000"/>
-    <SolidColorBrush x:Key="Theme.Probe.TitleBar.Icon" Color="#ffffff"/>
+    <!-- Probe title bar -->
+    <SolidColorBrush x:Key="Theme.Probe.TitleBar.Background" Color="#232c38"/>
+    <SolidColorBrush x:Key="Theme.Probe.TitleBar.Icon" Color="#e6edf3"/>
 
-    <!-- Probe statistics line: the band behind it. Its text uses the probe statistics colors. -->
-    <SolidColorBrush x:Key="Theme.Probe.StatusBar.Background" Color="#73000000"/>
+    <!-- Probe statistics line -->
+    <SolidColorBrush x:Key="Theme.Probe.StatusBar.Background" Color="#151b23"/>
 
     <!-- Probe type label -->
     <SolidColorBrush x:Key="Theme.Probe.TypeLabel.Background" Color="#1d3a5c"/>
     <SolidColorBrush x:Key="Theme.Probe.TypeLabel.Foreground" Color="#79c0ff"/>
 
     <!-- Probe comments -->
-    <SolidColorBrush x:Key="Theme.Probe.Comment.Background" Color="#22272e"/>
+    <SolidColorBrush x:Key="Theme.Probe.Comment.Background" Color="#222933"/>
     <SolidColorBrush x:Key="Theme.Probe.Comment.Foreground" Color="#e6edf3"/>
 
-    <!-- Log views: the background of lists like Status History -->
+    <!-- Log views -->
     <SolidColorBrush x:Key="Theme.Log.Background" Color="#0d1117"/>
 
-    <!-- Status changes: the tag behind each status, and its text -->
+    <!-- Status accent & badge colors -->
+    <SolidColorBrush x:Key="Theme.Status.Accent.Up" Color="#3fb950"/>
+    <SolidColorBrush x:Key="Theme.Status.Accent.Down" Color="#f85149"/>
+    <SolidColorBrush x:Key="Theme.Status.Accent.Indeterminate" Color="#e3b341"/>
+    <SolidColorBrush x:Key="Theme.Status.Accent.Error" Color="#db61a2"/>
+    <SolidColorBrush x:Key="Theme.Status.Accent.Tool" Color="#58a6ff"/>
+    <SolidColorBrush x:Key="Theme.Status.Accent.Inactive" Color="#7d8590"/>
+
+    <SolidColorBrush x:Key="Theme.Status.Badge.Up.Background" Color="#163322"/>
+    <SolidColorBrush x:Key="Theme.Status.Badge.Down.Background" Color="#3a1c20"/>
+    <SolidColorBrush x:Key="Theme.Status.Badge.Indeterminate.Background" Color="#362a14"/>
+    <SolidColorBrush x:Key="Theme.Status.Badge.Error.Background" Color="#361c32"/>
+    <SolidColorBrush x:Key="Theme.Status.Badge.Tool.Background" Color="#172d49"/>
+    <SolidColorBrush x:Key="Theme.Status.Badge.Inactive.Background" Color="#262e38"/>
+
+    <!-- Status changes -->
     <SolidColorBrush x:Key="Theme.Status.Up.Background" Color="#152a20"/>
     <SolidColorBrush x:Key="Theme.Status.Up.Foreground" Color="#3fb950"/>
     <SolidColorBrush x:Key="Theme.Status.Down.Background" Color="#301b1f"/>
@@ -88,10 +110,10 @@
     <SolidColorBrush x:Key="Theme.Status.LatencyNormal.Background" Color="#11272a"/>
     <SolidColorBrush x:Key="Theme.Status.LatencyNormal.Foreground" Color="#2aa198"/>
 
-    <!-- Scroll bar thumb and arrows (drawn partly see-through, more solid on hover) -->
-    <SolidColorBrush x:Key="Theme.ScrollBar.Thumb" Color="#8b949e"/>
+    <!-- Scroll bar thumb -->
+    <SolidColorBrush x:Key="Theme.ScrollBar.Thumb" Color="#6e7c8c"/>
 
-    <!-- Small splashes of color: icons, status text -->
+    <!-- Small splashes of color -->
     <SolidColorBrush x:Key="Theme.Splash.Cyan" Color="#56d4dd"/>
     <SolidColorBrush x:Key="Theme.Splash.Magenta" Color="#db61a2"/>
     <SolidColorBrush x:Key="Theme.Splash.Green" Color="#3fb950"/>

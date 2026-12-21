@@ -40,9 +40,9 @@
 
         <!-- Shadow. A separate layer, so the card's text isn't blurred by the effect. -->
         <Border Background="{DynamicResource Theme.Popup.Background}"
-                CornerRadius="6">
+                CornerRadius="8">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Direction="270" Opacity="0.3" Color="Black"/>
+                <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.32" Color="Black"/>
             </Border.Effect>
         </Border>
 
@@ -50,7 +50,7 @@
         <Border Background="{DynamicResource Theme.Popup.Background}"
                 BorderBrush="{DynamicResource Theme.Popup.Border}"
                 BorderThickness="1"
-                CornerRadius="6">
+                CornerRadius="8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

@@ -37,12 +37,7 @@ namespace vmPing.Views
             InitializeComponent();
             ThemeManager.RegisterWindow(this);
 
-            _themes = new ObservableCollection<ColorTheme>
-            {
-                ColorTheme.CreateSystem(),
-                ColorTheme.CreateLight(),
-                ColorTheme.CreateDark()
-            };
+            _themes = new ObservableCollection<ColorTheme>(ColorTheme.CreateBuiltInThemes());
             foreach (ColorTheme theme in customThemes)
             {
                 _themes.Add(theme.Clone());
@@ -64,7 +59,7 @@ namespace vmPing.Views
 
             if (theme.IsBuiltIn)
             {
-                return _themes.FirstOrDefault(t => t.IsBuiltIn && t.IsSystem == theme.IsSystem && (t.IsSystem || t.IsDark == theme.IsDark));
+                return _themes.FirstOrDefault(t => t.IsBuiltIn && t.BuiltInMode == theme.BuiltInMode);
             }
 
             return _themes.FirstOrDefault(t => !t.IsBuiltIn && string.Equals(t.Name, theme.Name, StringComparison.OrdinalIgnoreCase));

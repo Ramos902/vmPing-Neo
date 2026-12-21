@@ -350,4 +350,172 @@ namespace vmPing.Converters
             return Binding.DoNothing;
         }
     }
+
+    internal static class ThemeResourceHelper
+    {
+        public static Brush FindBrush(string key, Brush fallback)
+        {
+            return Application.Current?.TryFindResource(key) as Brush ?? fallback;
+        }
+    }
+
+    public class ProbeStatusToAccentBrushConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (!(value is ProbeStatus status))
+            {
+                return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Inactive", Brushes.Gray);
+            }
+
+            switch (status)
+            {
+                case ProbeStatus.Up:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Up", Brushes.MediumSeaGreen);
+                case ProbeStatus.Down:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Down", Brushes.IndianRed);
+                case ProbeStatus.LatencyHigh:
+                case ProbeStatus.Indeterminate:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Indeterminate", Brushes.Goldenrod);
+                case ProbeStatus.Error:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Error", Brushes.MediumOrchid);
+                case ProbeStatus.Tool:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Tool", Brushes.DodgerBlue);
+                default:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Accent.Inactive", Brushes.Gray);
+            }
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
+
+    public class ProbeStatusToBadgeBackgroundConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (!(value is ProbeStatus status))
+            {
+                return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Inactive.Background", Brushes.Transparent);
+            }
+
+            switch (status)
+            {
+                case ProbeStatus.Up:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Up.Background", Brushes.Transparent);
+                case ProbeStatus.Down:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Down.Background", Brushes.Transparent);
+                case ProbeStatus.LatencyHigh:
+                case ProbeStatus.Indeterminate:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Indeterminate.Background", Brushes.Transparent);
+                case ProbeStatus.Error:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Error.Background", Brushes.Transparent);
+                case ProbeStatus.Tool:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Tool.Background", Brushes.Transparent);
+                default:
+                    return ThemeResourceHelper.FindBrush("Theme.Status.Badge.Inactive.Background", Brushes.Transparent);
+            }
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
+
+    public class ProbeStatusToLabelConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (!(value is ProbeStatus status))
+            {
+                return "IDLE";
+            }
+
+            switch (status)
+            {
+                case ProbeStatus.Up:
+                    return "ONLINE";
+                case ProbeStatus.Down:
+                    return "OFFLINE";
+                case ProbeStatus.LatencyHigh:
+                    return "HIGH MS";
+                case ProbeStatus.Indeterminate:
+                    return "CHECKING";
+                case ProbeStatus.Error:
+                    return "ERROR";
+                case ProbeStatus.Tool:
+                    return "TOOL";
+                default:
+                    return "IDLE";
+            }
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
+
+    public class ProbeStatusToCardBackgroundConverter : IValueConverter
+    {
+        private static readonly ProbeStatusToBackgroundBrushConverter s_classic = new ProbeStatusToBackgroundBrushConverter();
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (ApplicationOptions.IsModernCardStyleEnabled)
+            {
+                return ThemeResourceHelper.FindBrush("Theme.Card.Background", Brushes.Transparent);
+            }
+
+            return s_classic.Convert(value, targetType, parameter, culture);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
+
+    public class ProbeStatusToCardForegroundConverter : IValueConverter
+    {
+        private static readonly ProbeStatusToForegroundBrushConverter s_classic = new ProbeStatusToForegroundBrushConverter();
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (ApplicationOptions.IsModernCardStyleEnabled)
+            {
+                return ThemeResourceHelper.FindBrush("Theme.Text", Brushes.Black);
+            }
+
+            return s_classic.Convert(value, targetType, parameter, culture);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
+
+    public class ProbeStatusToCardStatsBrushConverter : IValueConverter
+    {
+        private static readonly ProbeStatusToStatisticsBrushConverter s_classic = new ProbeStatusToStatisticsBrushConverter();
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (ApplicationOptions.IsModernCardStyleEnabled)
+            {
+                return ThemeResourceHelper.FindBrush("Theme.Text.Secondary", Brushes.Gray);
+            }
+
+            return s_classic.Convert(value, targetType, parameter, culture);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
+        }
+    }
 }

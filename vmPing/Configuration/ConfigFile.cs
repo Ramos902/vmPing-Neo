@@ -280,11 +280,14 @@ namespace vmPing.Configuration
                 Node("IsMinimizeToTrayEnabled", ApplicationOptions.IsMinimizeToTrayEnabled),
                 Node("IsExitToTrayEnabled", ApplicationOptions.IsExitToTrayEnabled),
                 Node("IsAlwaysShowTrayIconEnabled", ApplicationOptions.IsAlwaysShowTrayIconEnabled),
-                new XComment(" Theme: [System, Light, Dark] "),
+                new XComment(" Theme: [System, Light, Dark, NocSlate, Nord, Emerald, HighContrast] "),
                 Node("Theme", ApplicationOptions.Theme),
                 new XComment(" CustomTheme: the name of a theme under <themes>, or empty for the built-in colors "),
                 Node("CustomTheme", ApplicationOptions.CustomThemeName),
-                Node("IsProbeSpacingEnabled", ApplicationOptions.IsProbeSpacingEnabled)
+                Node("IsProbeSpacingEnabled", ApplicationOptions.IsProbeSpacingEnabled),
+                Node("IsModernCardStyleEnabled", ApplicationOptions.IsModernCardStyleEnabled),
+                Node("IsChartVisible", ApplicationOptions.IsChartVisible),
+                Node("IsCompactModeEnabled", ApplicationOptions.IsCompactModeEnabled)
             );
         }
 
@@ -555,6 +558,9 @@ namespace vmPing.Configuration
             ApplyEnum<ThemeMode>("Theme", v => ApplicationOptions.Theme = v, options);
             ApplyString("CustomTheme", v => ApplicationOptions.CustomThemeName = v.Trim(), options);
             ApplyBool("IsProbeSpacingEnabled", v => ApplicationOptions.IsProbeSpacingEnabled = v, options);
+            ApplyBool("IsModernCardStyleEnabled", v => ApplicationOptions.IsModernCardStyleEnabled = v, options);
+            ApplyBool("IsChartVisible", v => ApplicationOptions.IsChartVisible = v, options);
+            ApplyBool("IsCompactModeEnabled", v => ApplicationOptions.IsCompactModeEnabled = v, options);
 
             // Loaded last, since a value that can't be decrypted stops the load with an error.
             if (options.TryGetValue("EmailUser", out string emailUser) && emailUser.Length > 0)

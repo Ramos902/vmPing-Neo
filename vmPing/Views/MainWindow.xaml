@@ -7,10 +7,10 @@
         Title="vmPing"
         UseLayoutRounding="False"
         SnapsToDevicePixels="True"
-        Height="400"
-        Width="800"
-        MinHeight="200"
-        MinWidth="350"
+        Height="520"
+        Width="960"
+        MinHeight="220"
+        MinWidth="380"
         Background="{DynamicResource Theme.Window.Background}"
         Loaded="Window_Loaded"
         StateChanged="Window_StateChanged"
@@ -22,16 +22,21 @@
         <!-- Override default context menu animation: set to no animation -->
         <PopupAnimation x:Key="{x:Static SystemParameters.MenuPopupAnimationKey}">None</PopupAnimation>
 
-        <!-- Probe spacing. RefreshProbeSpacing sets these from the "Space between probes" option. -->
-        <Thickness x:Key="Probes.Padding">2</Thickness>
+        <!-- Probe spacing & visual mode resources. RefreshProbeSpacing / RefreshViewModes update these. -->
+        <Thickness x:Key="Probes.Padding">6</Thickness>
         <Thickness x:Key="Probes.Margin">0</Thickness>
         <SolidColorBrush x:Key="Probes.BorderBrush" Color="Transparent"/>
-        <Thickness x:Key="Probe.Margin">2</Thickness>
+        <Thickness x:Key="Probe.Margin">4</Thickness>
         <Thickness x:Key="Probe.BorderThickness">1</Thickness>
         <SolidColorBrush x:Key="Probe.BorderBrush" Color="Transparent"/>
-        <CornerRadius x:Key="Probe.CornerRadius">4</CornerRadius>
-        <CornerRadius x:Key="Probe.TopCornerRadius">3,3,0,0</CornerRadius>
-        <CornerRadius x:Key="Probe.BottomCornerRadius">0,0,3,3</CornerRadius>
+        <CornerRadius x:Key="Probe.CornerRadius">8</CornerRadius>
+        <CornerRadius x:Key="Probe.TopCornerRadius">7,7,0,0</CornerRadius>
+        <CornerRadius x:Key="Probe.BottomCornerRadius">0,0,7,7</CornerRadius>
+        <Visibility x:Key="Probe.ChartVisibility">Visible</Visibility>
+        <System:Double xmlns:System="clr-namespace:System;assembly=mscorlib" x:Key="Probe.ChartHeight">44</System:Double>
+        <Thickness x:Key="Probe.HeaderPadding">8,6,6,4</Thickness>
+        <Thickness x:Key="Probe.SparklineMargin">8,0,8,4</Thickness>
+        <Visibility x:Key="Probe.ModernChromeVisibility">Visible</Visibility>
 
         <!-- Probe title bar buttons. The button's content is the icon. -->
         <Style x:Key="ProbeTitleButtonStyle" TargetType="{x:Type Button}">
@@ -217,6 +222,34 @@
                 </MenuItem.Icon>
             </MenuItem>
 
+            <!-- Menu: View Options -->
+            <MenuItem Header="View">
+                <MenuItem x:Name="ToggleChartsMenu"
+                          Header="Latency Charts"
+                          IsCheckable="True"
+                          Click="ToggleCharts_Click"/>
+                <MenuItem x:Name="ToggleCompactMenu"
+                          Header="Compact Mode"
+                          IsCheckable="True"
+                          Click="ToggleCompact_Click"/>
+                <MenuItem x:Name="ToggleModernCardsMenu"
+                          Header="Modern Card Style"
+                          IsCheckable="True"
+                          Click="ToggleModernCards_Click"/>
+            </MenuItem>
+
+            <!-- Menu: Quick Theme Switcher -->
+            <MenuItem x:Name="QuickThemeMenu" Header="Theme">
+                <MenuItem x:Name="ThemeSystemMenu" Header="Use Windows setting" Tag="System" IsCheckable="True" Click="QuickTheme_Click"/>
+                <Separator/>
+                <MenuItem x:Name="ThemeLightMenu" Header="Clean Light" Tag="Light" IsCheckable="True" Click="QuickTheme_Click"/>
+                <MenuItem x:Name="ThemeDarkMenu" Header="Modern Dark" Tag="Dark" IsCheckable="True" Click="QuickTheme_Click"/>
+                <MenuItem x:Name="ThemeNocSlateMenu" Header="NOC Slate" Tag="NocSlate" IsCheckable="True" Click="QuickTheme_Click"/>
+                <MenuItem x:Name="ThemeNordMenu" Header="Nord" Tag="Nord" IsCheckable="True" Click="QuickTheme_Click"/>
+                <MenuItem x:Name="ThemeEmeraldMenu" Header="Emerald Dark" Tag="Emerald" IsCheckable="True" Click="QuickTheme_Click"/>
+                <MenuItem x:Name="ThemeHighContrastMenu" Header="High Contrast" Tag="HighContrast" IsCheckable="True" Click="QuickTheme_Click"/>
+            </MenuItem>
+
             <!-- Menu: Main menu dropdown -->
             <MenuItem Width="40"
                       DockPanel.Dock="Right"
@@ -355,11 +388,12 @@
                     <Border Margin="{DynamicResource Probe.Margin}"
                             BorderThickness="{DynamicResource Probe.BorderThickness}"
                             BorderBrush="{DynamicResource Probe.BorderBrush}"
-                            CornerRadius="{DynamicResource Probe.CornerRadius}">
-                        <!-- Probe status color -->
+                            CornerRadius="{DynamicResource Probe.CornerRadius}"
+                            ClipToBounds="True">
+                        <!-- Probe card surface (modern neutral card or classic solid tile) -->
                         <Border.Style>
                             <Style TargetType="{x:Type Border}">
-                                <Setter Property="Background" Value="{Binding Status, Converter={StaticResource ProbeStatusToBackgroundBrushConverter}}"/>
+                                <Setter Property="Background" Value="{Binding Status, Converter={StaticResource ProbeStatusToCardBackgroundConverter}}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsComment}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource Theme.Probe.Comment.Background}"/>
@@ -369,35 +403,55 @@
                         </Border.Style>
                         <Grid Name="ProbeGrid">
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Ping output section -->
-                            <DockPanel AllowDrop="True"
+                            <!-- Top status accent strip (shown in modern card style) -->
+                            <Border Grid.Row="0"
+                                    Height="3"
+                                    CornerRadius="{DynamicResource Probe.TopCornerRadius}"
+                                    Background="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}">
+                                <Border.Style>
+                                    <Style TargetType="{x:Type Border}">
+                                        <Setter Property="Visibility" Value="{DynamicResource Probe.ModernChromeVisibility}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsComment}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+
+                            <!-- Ping output & chart section -->
+                            <DockPanel Grid.Row="1"
+                                       AllowDrop="True"
                                        DragEnter="Probe_DragEnter"
                                        DragOver="Probe_DragOver"
                                        Drop="Probe_Drop">
 
-                                <!-- Ping title bar / button section -->
+                                <!-- Card Header: grip, status badge, live latency, and hover action buttons -->
                                 <Grid DockPanel.Dock="Top" Background="Transparent">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
 
                                     <!-- Hover band -->
-                                    <Border Grid.ColumnSpan="3"
+                                    <Border Grid.ColumnSpan="5"
                                             Background="{DynamicResource Theme.Probe.TitleBar.Background}"
-                                            CornerRadius="{DynamicResource Probe.TopCornerRadius}"
                                             IsHitTestVisible="False">
                                         <Border.Style>
                                             <Style TargetType="{x:Type Border}">
-                                                <Setter Property="Visibility" Value="Hidden"/>
+                                                <Setter Property="Opacity" Value="0"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding ElementName=ProbeGrid, Path=IsMouseOver}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Setter Property="Opacity" Value="0.55"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -406,36 +460,103 @@
 
                                     <!-- Grip icon. Clicks go through to the drag area. -->
                                     <Border Grid.Column="0"
-                                            Padding="6,0,0,0"
+                                            Padding="7,0,2,0"
                                             IsHitTestVisible="False">
                                         <Border.Style>
                                             <Style TargetType="{x:Type Border}">
-                                                <Setter Property="Visibility" Value="Hidden"/>
+                                                <Setter Property="Opacity" Value="0.35"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding ElementName=ProbeGrid, Path=IsMouseOver}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Setter Property="Opacity" Value="0.85"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
                                         <Path Data="M0,0 h2 v2 h-2 z M4,0 h2 v2 h-2 z M0,4 h2 v2 h-2 z M4,4 h2 v2 h-2 z M0,8 h2 v2 h-2 z M4,8 h2 v2 h-2 z"
                                               Fill="{DynamicResource Theme.Probe.TitleBar.Icon}"
-                                              Opacity="0.7"
                                               VerticalAlignment="Center"/>
                                     </Border>
 
-                                    <!-- Drag area: the grip and the empty part of the title bar. Drag it to move the probe. -->
+                                    <!-- Modern status pill badge -->
+                                    <Border Grid.Column="1"
+                                            Margin="4,4,4,4"
+                                            Padding="7,2"
+                                            CornerRadius="10"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False"
+                                            Background="{Binding Status, Converter={StaticResource ProbeStatusToBadgeBackgroundConverter}}">
+                                        <Border.Style>
+                                            <Style TargetType="{x:Type Border}">
+                                                <Setter Property="Visibility" Value="{DynamicResource Probe.ModernChromeVisibility}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsComment}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6"
+                                                     Margin="0,0,5,0"
+                                                     VerticalAlignment="Center"
+                                                     Fill="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"/>
+                                            <TextBlock Text="{Binding Status, Converter={StaticResource ProbeStatusToLabelConverter}}"
+                                                       FontFamily="Segoe UI"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Drag area: spans grip, badge, and empty header space -->
                                     <Border Grid.Column="0"
-                                            Grid.ColumnSpan="2"
+                                            Grid.ColumnSpan="3"
                                             Background="Transparent"
+                                            Cursor="SizeAll"
                                             PreviewMouseLeftButtonDown="ProbeTitle_PreviewMouseLeftButtonDown"
                                             PreviewMouseMove="ProbeTitle_PreviewMouseMove"/>
 
-                                    <!-- Buttons -->
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <!-- Live latency readout (Ping probes only) -->
+                                    <StackPanel Grid.Column="3"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center"
+                                                Margin="4,0,6,0"
+                                                IsHitTestVisible="False">
                                         <StackPanel.Style>
                                             <Style TargetType="{x:Type StackPanel}">
-                                                <Setter Property="Visibility" Value="Hidden"/>
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Type}" Value="Ping">
+                                                        <Setter Property="Visibility" Value="{DynamicResource Probe.ModernChromeVisibility}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Statistics.Sent}" Value="0">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsComment}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{Binding Statistics.LastLatencyText}"
+                                                   FontFamily="Consolas"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"/>
+                                        <TextBlock Text="{Binding Statistics.AverageLatencyText}"
+                                                   FontFamily="Segoe UI"
+                                                   FontSize="10.5"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Theme.Text.Secondary}"/>
+                                    </StackPanel>
+
+                                    <!-- Buttons -->
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                        <StackPanel.Style>
+                                            <Style TargetType="{x:Type StackPanel}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding ElementName=ProbeGrid, Path=IsMouseOver}" Value="True">
                                                         <Setter Property="Visibility" Value="Visible"/>
@@ -467,12 +588,40 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <!-- Real-time latency sparkline (Ping probes only, toggleable) -->
+                                <Border DockPanel.Dock="Top"
+                                        Margin="{DynamicResource Probe.SparklineMargin}"
+                                        CornerRadius="6"
+                                        Height="{DynamicResource Probe.ChartHeight}"
+                                        Background="{DynamicResource Theme.Card.Sparkline.Background}"
+                                        BorderBrush="{DynamicResource Theme.Card.Border}"
+                                        BorderThickness="1">
+                                    <Border.Style>
+                                        <Style TargetType="{x:Type Border}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Type}" Value="Ping">
+                                                    <Setter Property="Visibility" Value="{DynamicResource Probe.ChartVisibility}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsComment}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <c:LatencySparkline Statistics="{Binding Statistics}"
+                                                        StrokeBrush="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"
+                                                        TimeoutBrush="{DynamicResource Theme.Status.Accent.Down}"
+                                                        GridLineBrush="{DynamicResource Theme.Card.Sparkline.Grid}"
+                                                        LabelBrush="{DynamicResource Theme.Text.Secondary}"/>
+                                </Border>
+
                                 <!-- Ping statistics -->
                                 <DockPanel DockPanel.Dock="Bottom"
                                            Background="{DynamicResource Theme.Probe.StatusBar.Background}">
                                     <DockPanel.Style>
                                         <Style TargetType="{x:Type DockPanel}">
-                                            <!-- Statistics are show only if: ProbeType = Ping and Statistics.Sent != 0 -->
+                                            <!-- Statistics are shown only if: ProbeType = Ping and Statistics.Sent != 0 -->
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Path=Type}" Value="Ping">
@@ -490,9 +639,9 @@
                                     <DockPanel.Resources>
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="FontFamily" Value="Segoe UI"/>
-                                            <Setter Property="FontSize" Value="12"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="Foreground" Value="{Binding Status, Converter={StaticResource ProbeStatusToStatisticsBrushConverter}}"/>
+                                            <Setter Property="FontSize" Value="11.5"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                            <Setter Property="Foreground" Value="{Binding Status, Converter={StaticResource ProbeStatusToCardStatsBrushConverter}}"/>
                                             <!-- Numbers flash when they change -->
                                             <Style.Triggers>
                                                 <EventTrigger RoutedEvent="Binding.TargetUpdated">
@@ -508,7 +657,7 @@
                                         </Style>
                                     </DockPanel.Resources>
                                     <!-- Full line when it fits, else just the sent and received counts -->
-                                    <c:FirstFitPanel Margin="6,2,6,3">
+                                    <c:FirstFitPanel Margin="8,3,8,3">
                                         <!-- Full: the gaps between the counts shrink from 16 to 6 before switching -->
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -520,23 +669,23 @@
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                <TextBlock Text="Sent: " Opacity="0.8"/>
+                                                <TextBlock Text="Sent: " Opacity="0.75"/>
                                                 <TextBlock Text="{Binding Statistics.Sent, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                                <TextBlock Text="Received: " Opacity="0.8"/>
+                                                <TextBlock Text="Received: " Opacity="0.75"/>
                                                 <TextBlock Text="{Binding Statistics.Received, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                                <TextBlock Text="Lost: " Opacity="0.8"/>
+                                                <TextBlock Text="Lost: " Opacity="0.75"/>
                                                 <TextBlock Text="{Binding Statistics.Lost, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"/>
                                             </StackPanel>
                                         </Grid>
                                         <!-- Compact: arrows for sent and received, no lost count -->
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#x2191;" Opacity="0.8" Margin="0,0,2,0"/>
+                                            <TextBlock Text="&#x2191;" Opacity="0.75" Margin="0,0,2,0"/>
                                             <TextBlock Text="{Binding Statistics.Sent, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"/>
-                                            <TextBlock Text="&#x2193;" Opacity="0.8" Margin="8,0,2,0"/>
+                                            <TextBlock Text="&#x2193;" Opacity="0.75" Margin="8,0,2,0"/>
                                             <TextBlock Text="{Binding Statistics.Received, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"/>
                                         </StackPanel>
                                     </c:FirstFitPanel>
@@ -561,20 +710,20 @@
                                         </Style>
                                     </Border.Style>
                                     <TextBlock Text="{Binding ToolStatus}"
-                                               Margin="6,2,6,3"
+                                               Margin="8,3,8,3"
                                                FontFamily="Segoe UI"
-                                               FontSize="12"
-                                               FontWeight="Bold"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis"
-                                               Foreground="{Binding Status, Converter={StaticResource ProbeStatusToStatisticsBrushConverter}}"/>
+                                               Foreground="{Binding Status, Converter={StaticResource ProbeStatusToCardStatsBrushConverter}}"/>
                                 </Border>
 
                                 <!-- Output, or a comment in its place -->
-                                <Grid>
+                                <Grid Margin="4,0,2,2">
                                     <!-- Ping history -->
                                     <c:ProbeOutputBox x:Name="History"
                                                       Probe="{Binding}"
-                                                      Foreground="{Binding Status, Converter={StaticResource ProbeStatusToForegroundBrushConverter}}"
+                                                      Foreground="{Binding Status, Converter={StaticResource ProbeStatusToCardForegroundConverter}}"
                                                       FontSize="{Binding Type, Converter={StaticResource ProbeTypeToFontSizeConverter}}">
                                         <!-- Hidden for comments. The output is kept, for if the line becomes a host again. -->
                                         <c:ProbeOutputBox.Style>
@@ -588,10 +737,10 @@
                                         </c:ProbeOutputBox.Style>
                                         <c:ProbeOutputBox.Resources>
                                             <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource ScrollBarStyle.Probe}">
-                                                <Setter Property="Opacity" Value="0.6"/>
+                                                <Setter Property="Opacity" Value="0.45"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding ElementName=ProbeGrid, Path=IsMouseOver}" Value="True">
-                                                        <Setter Property="Opacity" Value="1.0"/>
+                                                        <Setter Property="Opacity" Value="0.9"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -625,7 +774,7 @@
                             </DockPanel>
 
                             <!-- Hostname and ping button section -->
-                            <Grid Grid.Row="1">
+                            <Grid Grid.Row="2">
                                 <!-- Hidden for comments, except while editing. Opacity keeps it clickable and focusable. -->
                                 <Grid.Style>
                                     <Style TargetType="{x:Type Grid}">
@@ -647,15 +796,17 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- Border to set background color and top border for this section.
-                                     Gray while the probe runs, since the hostname can't be edited then. -->
-                                <Border Grid.ColumnSpan="4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Theme.Panel.Border}" CornerRadius="{DynamicResource Probe.BottomCornerRadius}">
+                                <!-- Footer bar background -->
+                                <Border Grid.ColumnSpan="4"
+                                        BorderThickness="0,1,0,0"
+                                        BorderBrush="{DynamicResource Theme.Card.Border}"
+                                        CornerRadius="{DynamicResource Probe.BottomCornerRadius}">
                                     <Border.Style>
                                         <Style TargetType="{x:Type Border}">
                                             <Setter Property="Background" Value="{DynamicResource Theme.Control.Background}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource Theme.Panel.Background}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource Theme.Card.Footer.Background}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -665,11 +816,11 @@
                                 <!-- Status glyph -->
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding Status, Converter={StaticResource ProbeStatusToGlyphConverter}}"
-                                           FontSize="14"
+                                           FontSize="13"
                                            FontFamily="Marlett"
                                            VerticalAlignment="Center"
-                                           Foreground="{DynamicResource Theme.Text}"
-                                           Padding="4,0,1,0">
+                                           Foreground="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"
+                                           Padding="7,0,2,0">
                                 </TextBlock>
 
                                 <!-- Probe type label. Click to change the probe type. -->
@@ -687,7 +838,7 @@
                                          BorderThickness="0,0,0,0"
                                          VerticalContentAlignment="Center"
                                          Background="Transparent"
-                                         Padding="0,0,0,0"
+                                         Padding="2,0,0,0"
                                          Text="{Binding HostLine, UpdateSourceTrigger=PropertyChanged}"
                                          IsEnabled="{Binding IsActive, Converter={StaticResource InverseBooleanConverter}}"
                                          Template="{StaticResource TextBoxControlTemplate}"
@@ -719,9 +870,9 @@
                                 <!-- Ping button -->
                                 <Button Click="ProbeStartStop_Click"
                                         Grid.Column="3"
-                                        FontSize="14"
+                                        FontSize="13"
                                         Padding="0,2"
-                                        Margin="2"
+                                        Margin="4,3,4,3"
                                         HorizontalAlignment="Right"
                                         Background="{DynamicResource Theme.Control.Background}">
                                     <!-- Comments can't be started, so the button can't be focused or clicked. -->
@@ -739,11 +890,11 @@
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border Name="PingButtonBorder" BorderThickness="1" BorderBrush="{DynamicResource Theme.Control.Border}"
-                                                    CornerRadius="4"
+                                                    CornerRadius="6"
                                                     Background="{TemplateBinding Background}">
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0">
-                                                    <Image Width="16" Height="16"
-                                                           Margin="0,6">
+                                                    <Image Width="14" Height="14"
+                                                           Margin="0,5">
                                                         <Image.Style>
                                                             <Style TargetType="{x:Type Image}">
                                                                 <Setter Property="Source" Value="{DynamicResource icon.stop-circle}"/>
@@ -757,9 +908,10 @@
                                                     </Image>
                                                     <TextBlock Visibility="{Binding ElementName=History, Path=ActualWidth, Converter={StaticResource ButtonTextVisibilityConverter}}"
                                                                Foreground="{DynamicResource Theme.Text}"
-                                                               FontSize="13"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
                                                                VerticalAlignment="Center"
-                                                               Margin="8,0,0,0">
+                                                               Margin="7,0,0,0">
                                                         <!-- Ping or Stop, or a label for the probe type when it isn't a ping probe -->
                                                         <TextBlock.Style>
                                                             <Style TargetType="{x:Type TextBlock}">

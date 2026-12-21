@@ -72,6 +72,7 @@ namespace vmPing.Probes
                         }
 
                         Statistics.Lost++;
+                        Statistics.AddTimeout();
 
                         // Check for status change.
                         if (Status == ProbeStatus.Inactive)

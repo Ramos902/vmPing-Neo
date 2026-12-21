@@ -230,13 +230,8 @@ namespace vmPing.Views
         {
             IsProbeSpacingEnabled.IsChecked = ApplicationOptions.IsProbeSpacingEnabled;
 
-            // The built-in themes are listed in ThemeMode order: Use Windows setting, Light, Dark.
-            _themes = new ObservableCollection<ColorTheme>
-            {
-                ColorTheme.CreateSystem(),
-                ColorTheme.CreateLight(),
-                ColorTheme.CreateDark()
-            };
+            // Built-in themes first, followed by custom themes.
+            _themes = new ObservableCollection<ColorTheme>(ColorTheme.CreateBuiltInThemes());
             foreach (ColorTheme theme in ApplicationOptions.CustomThemes)
             {
                 _themes.Add(theme.Clone());
@@ -246,7 +241,9 @@ namespace vmPing.Views
             // Select the theme in use.
             ColorTheme current = _themes.FirstOrDefault(t => !t.IsBuiltIn
                 && string.Equals(t.Name, ApplicationOptions.CustomThemeName, StringComparison.OrdinalIgnoreCase));
-            ThemePicker.SelectedItem = current ?? _themes[(int)ApplicationOptions.Theme];
+            ThemePicker.SelectedItem = current
+                ?? _themes.FirstOrDefault(t => t.IsBuiltIn && t.BuiltInMode == ApplicationOptions.Theme)
+                ?? _themes[0];
         }
 
         private void ThemePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -282,7 +279,7 @@ namespace vmPing.Views
 
             ColorTheme selected = manageThemes.SelectedTheme;
             ThemePicker.SelectedItem = selected.IsBuiltIn
-                ? _themes.First(t => t.IsBuiltIn && t.IsSystem == selected.IsSystem && (t.IsSystem || t.IsDark == selected.IsDark))
+                ? _themes.First(t => t.IsBuiltIn && t.BuiltInMode == selected.BuiltInMode)
                 : selected;
 
             // The selection may not have changed, but its colors might have.
@@ -734,15 +731,15 @@ namespace vmPing.Views
             ApplicationOptions.IsProbeSpacingEnabled = IsProbeSpacingEnabled.IsChecked == true;
             ApplicationOptions.CustomThemes = _themes.Where(t => !t.IsBuiltIn).ToList();
 
-            // The selected theme sets the light or dark mode. A custom theme also sets the probe colors.
+            // The selected theme sets the built-in mode. A custom theme also sets the probe colors.
             ColorTheme selected = (ColorTheme)ThemePicker.SelectedItem;
-            if (selected.IsSystem)
+            if (selected.IsBuiltIn)
             {
-                ApplicationOptions.Theme = ThemeMode.System;
+                ApplicationOptions.Theme = selected.BuiltInMode;
             }
             else
             {
-                ApplicationOptions.Theme = selected.IsDark ? ThemeMode.Dark : ThemeMode.Light;
+                ApplicationOptions.Theme = selected.IsDark ? Configuration.ThemeMode.Dark : Configuration.ThemeMode.Light;
             }
             ApplicationOptions.CustomThemeName = selected.IsBuiltIn ? string.Empty : selected.Name;
 

@@ -77,6 +77,9 @@ namespace vmPing.Configuration
         public static string CustomThemeName { get; set; } = string.Empty;
         public static List<ColorTheme> CustomThemes { get; set; } = new List<ColorTheme>();
         public static bool IsProbeSpacingEnabled { get; set; } = true;
+        public static bool IsModernCardStyleEnabled { get; set; } = true;
+        public static bool IsChartVisible { get; set; } = true;
+        public static bool IsCompactModeEnabled { get; set; } = false;
 
         static ApplicationOptions()
         {
