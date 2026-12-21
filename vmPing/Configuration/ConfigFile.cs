@@ -408,7 +408,9 @@ namespace vmPing.Configuration
                 Node("IsModernCardStyleEnabled", ApplicationOptions.IsModernCardStyleEnabled),
                 Node("IsChartVisible", ApplicationOptions.IsChartVisible),
                 Node("IsCompactModeEnabled", ApplicationOptions.IsCompactModeEnabled),
-                Node("IsDownPulseAnimationEnabled", ApplicationOptions.IsDownPulseAnimationEnabled)
+                Node("IsDownPulseAnimationEnabled", ApplicationOptions.IsDownPulseAnimationEnabled),
+                Node("IsStatusBarVisible", ApplicationOptions.IsStatusBarVisible),
+                Node("UiZoomPercent", ApplicationOptions.UiZoomPercent)
             );
         }
 
@@ -687,6 +689,8 @@ namespace vmPing.Configuration
             ApplyBool("IsChartVisible", v => ApplicationOptions.IsChartVisible = v, options);
             ApplyBool("IsCompactModeEnabled", v => ApplicationOptions.IsCompactModeEnabled = v, options);
             ApplyBool("IsDownPulseAnimationEnabled", v => ApplicationOptions.IsDownPulseAnimationEnabled = v, options);
+            ApplyBool("IsStatusBarVisible", v => ApplicationOptions.IsStatusBarVisible = v, options);
+            ApplyInt("UiZoomPercent", 75, 180, v => ApplicationOptions.UiZoomPercent = v, options);
 
             // Loaded last, since a value that can't be decrypted stops the load with an error.
             if (options.TryGetValue("EmailUser", out string emailUser) && emailUser.Length > 0)

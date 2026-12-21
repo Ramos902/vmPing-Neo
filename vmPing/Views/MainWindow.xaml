@@ -18,7 +18,8 @@
         Closing="Window_Closing"
         ContentRendered="Window_ContentRendered"
         IsVisibleChanged="Window_IsVisibleChanged"
-        PreviewKeyDown="Window_PreviewKeyDown">
+        PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewMouseWheel="Window_PreviewMouseWheel">
 
     <Window.Resources>
         <!-- Override default context menu animation: set to no animation -->
@@ -37,6 +38,7 @@
         <System:Double x:Key="Probe.AccentHeight">3</System:Double>
         <Thickness x:Key="Probe.BadgeMargin">4,4,4,4</Thickness>
         <Thickness x:Key="Probe.BadgePadding">7,2</Thickness>
+        <System:Double x:Key="Probe.BadgeDotSize">6</System:Double>
         <System:Double x:Key="Probe.BadgeFontSize">10</System:Double>
         <System:Double x:Key="Probe.LatencyFontSize">12</System:Double>
         <System:Double x:Key="Probe.AvgLatencyFontSize">10.5</System:Double>
@@ -45,16 +47,71 @@
         <System:Double x:Key="Probe.ChartHeight">44</System:Double>
         <System:Int32 x:Key="Probe.ChartRowSpan">1</System:Int32>
         <Visibility x:Key="Probe.OutputLogVisibility">Visible</Visibility>
+        <System:Double x:Key="Probe.OutputFontSize">11</System:Double>
+        <System:Double x:Key="Probe.ToolFontSize">16</System:Double>
         <Thickness x:Key="Probe.SparklineMargin">8,0,8,4</Thickness>
         <System:Double x:Key="Probe.StatsFontSize">11.5</System:Double>
         <Thickness x:Key="Probe.StatsMargin">8,3,8,3</Thickness>
         <Visibility x:Key="Probe.StatsVisibility">Visible</Visibility>
         <Thickness x:Key="Probe.FooterButtonMargin">4,3,4,3</Thickness>
         <Thickness x:Key="Probe.FooterButtonPadding">10,0</Thickness>
+        <System:Double x:Key="Probe.FooterButtonFontSize">12.5</System:Double>
         <System:Double x:Key="Probe.FooterIconSize">14</System:Double>
         <Thickness x:Key="Probe.FooterIconMargin">0,5</Thickness>
         <System:Double x:Key="Probe.FooterGlyphSize">13</System:Double>
         <Visibility x:Key="Probe.ModernChromeVisibility">Visible</Visibility>
+
+        <!-- Grafana-style bottom status bar responsive typography -->
+        <System:Double x:Key="StatusBar.LabelFontSize">10.5</System:Double>
+        <System:Double x:Key="StatusBar.ValueFontSize">12</System:Double>
+        <System:Double x:Key="StatusBar.ClockFontSize">12.5</System:Double>
+        <System:Double x:Key="StatusBar.DotSize">7</System:Double>
+
+        <!-- Compact Grafana-style KPI chip border -->
+        <Style x:Key="NocStatChipStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource Theme.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.Card.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Margin" Value="0,2,6,2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Compact interactive chip button for bottom bar controls -->
+        <Style x:Key="NocBarChipButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{DynamicResource Theme.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.Card.Border}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="chipBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="chipBorder" Property="Background" Value="{DynamicResource Theme.Control.Hover.Background}"/>
+                                <Setter TargetName="chipBorder" Property="BorderBrush" Value="{DynamicResource Theme.Control.Hover.Border}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="chipBorder" Property="Background" Value="{DynamicResource Theme.Control.Pressed.Background}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- Probe title bar buttons. The button's content is the icon. -->
         <Style x:Key="ProbeTitleButtonStyle" TargetType="{x:Type Button}">
@@ -158,11 +215,12 @@
         </ControlTemplate>
     </Window.Resources>
 
-    <!-- Root Grid (supports normal menu bar and auto-hiding overlay menu bar in Full Screen) -->
+    <!-- Root Grid (normal/overlay menu bar, probe grid, and Grafana-style NOC bottom status bar) -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Top edge hover strip to reveal the menu bar while in Full Screen -->
@@ -283,6 +341,55 @@
                           Header="Pulse Down Alerts"
                           IsCheckable="True"
                           Click="ToggleDownPulse_Click"/>
+                <MenuItem x:Name="ToggleStatusBarMenu"
+                          Header="Status Summary Bar"
+                          IsCheckable="True"
+                          Click="ToggleStatusBar_Click"/>
+                <Separator/>
+                <MenuItem Header="Zoom In"
+                          InputGestureText="Ctrl++"
+                          Click="ZoomIn_Click"/>
+                <MenuItem Header="Zoom Out"
+                          InputGestureText="Ctrl+-"
+                          Click="ZoomOut_Click"/>
+                <MenuItem Header="Reset Zoom (100%)"
+                          InputGestureText="Ctrl+0"
+                          Click="ZoomReset_Click"/>
+            </MenuItem>
+
+            <!-- Menu: Quick Display Zoom -->
+            <MenuItem x:Name="QuickZoomMenu" Header="Zoom">
+                <StackPanel Margin="2,4">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="ZoomMenuValueText"
+                                   Text="100%"
+                                   Foreground="{DynamicResource Theme.Text}"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Width="44"
+                                   VerticalAlignment="Center"/>
+                        <Slider x:Name="ZoomSlider"
+                                Style="{DynamicResource SliderStyle}"
+                                ValueChanged="ZoomSlider_ValueChanged"
+                                Minimum="75"
+                                Maximum="180"
+                                Value="100"
+                                TickFrequency="5"
+                                SmallChange="5"
+                                LargeChange="10"
+                                TickPlacement="BottomRight"
+                                IsSnapToTickEnabled="True"
+                                Width="180"
+                                Foreground="{DynamicResource Theme.Text.Secondary}"
+                                Margin="4,4,0,4"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="85%" Tag="85" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
+                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="100%" Tag="100" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
+                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="125%" Tag="125" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
+                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="150%" Tag="150" Click="ZoomPreset_Click"/>
+                    </StackPanel>
+                </StackPanel>
             </MenuItem>
 
             <!-- Menu: Quick Theme Switcher -->
@@ -303,14 +410,6 @@
                       Header="Exit Full Screen (F11)"
                       Visibility="Collapsed"
                       Click="ToggleFullScreen_Click"/>
-
-            <!-- Menu: Silence intermittent down alarm (shown while hosts are down and repeating sound is active) -->
-            <MenuItem x:Name="SilenceAlarmMenu"
-                      DockPanel.Dock="Right"
-                      Visibility="Collapsed"
-                      FontWeight="SemiBold"
-                      Click="SilenceAlarm_Click"
-                      ToolTip="Silence or resume the intermittent down alarm for the current outage (Ctrl+M)"/>
 
             <!-- Menu: Main menu dropdown -->
             <MenuItem Width="40"
@@ -576,7 +675,8 @@
                                             </Style>
                                         </Border.Style>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Ellipse Width="6" Height="6"
+                                            <Ellipse Width="{DynamicResource Probe.BadgeDotSize}"
+                                                     Height="{DynamicResource Probe.BadgeDotSize}"
                                                      Margin="0,0,5,0"
                                                      VerticalAlignment="Center"
                                                      Fill="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"/>
@@ -700,6 +800,7 @@
                                             </Style>
                                         </Border.Style>
                                         <c:LatencySparkline Statistics="{Binding Statistics}"
+                                                            ZoomScale="{Binding UiZoomScale, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                             StrokeBrush="{Binding Status, Converter={StaticResource ProbeStatusToAccentBrushConverter}}"
                                                             TimeoutBrush="{DynamicResource Theme.Status.Accent.Down}"
                                                             GridLineBrush="{DynamicResource Theme.Card.Sparkline.Grid}"
@@ -711,14 +812,15 @@
                                                       Grid.Row="1"
                                                       Margin="4,0,2,2"
                                                       Probe="{Binding}"
-                                                      Foreground="{Binding Status, Converter={StaticResource ProbeStatusToCardForegroundConverter}}"
-                                                      FontSize="{Binding Type, Converter={StaticResource ProbeTypeToFontSizeConverter}}">
+                                                      Foreground="{Binding Status, Converter={StaticResource ProbeStatusToCardForegroundConverter}}">
                                         <!-- For Ping probes, collapses automatically in dense card heights so chart and stats never clip. -->
                                         <c:ProbeOutputBox.Style>
                                             <Style TargetType="{x:Type c:ProbeOutputBox}" BasedOn="{StaticResource {x:Type c:ProbeOutputBox}}">
+                                                <Setter Property="FontSize" Value="{DynamicResource Probe.ToolFontSize}"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Type}" Value="Ping">
                                                         <Setter Property="Visibility" Value="{DynamicResource Probe.OutputLogVisibility}"/>
+                                                        <Setter Property="FontSize" Value="{DynamicResource Probe.OutputFontSize}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsComment}" Value="True">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -959,6 +1061,7 @@
                                             <Binding ElementName="ProbeGrid" Path="ActualHeight"/>
                                             <Binding Path="DisplayAlias"/>
                                             <Binding Path="HostLine"/>
+                                            <Binding Path="UiZoomScale" RelativeSource="{RelativeSource AncestorType={x:Type Window}}"/>
                                         </MultiBinding>
                                     </TextBox.FontSize>
                                     <!-- A comment's hostname box only takes focus when the comment is clicked.
@@ -1022,7 +1125,7 @@
                                                     </Image>
                                                     <TextBlock Visibility="{Binding ElementName=ProbeGrid, Path=ActualWidth, Converter={StaticResource ButtonTextVisibilityConverter}}"
                                                                Foreground="{DynamicResource Theme.Text}"
-                                                               FontSize="12.5"
+                                                               FontSize="{DynamicResource Probe.FooterButtonFontSize}"
                                                                FontWeight="SemiBold"
                                                                VerticalAlignment="Center"
                                                                Margin="7,0,0,0">
@@ -1134,5 +1237,282 @@
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
         </ItemsControl>
+
+        <!-- Grafana-style NOC Bottom Status Summary Bar (optimized for 9:16 vertical displays and Full Screen) -->
+        <Border x:Name="NocStatusBar"
+                Grid.Row="2"
+                Background="{DynamicResource Theme.Panel.Background}"
+                BorderBrush="{DynamicResource Theme.Panel.Border}"
+                BorderThickness="0,1,0,0"
+                Padding="8,4">
+            <DockPanel LastChildFill="True">
+
+                <!-- Right zone: Silence alarm pill and live NOC clock -->
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="6,0,0,0">
+
+                    <!-- Quick silence alarm pill (shown only when intermittent alarm is active) -->
+                    <Button x:Name="StatusBarSilenceButton"
+                            Style="{StaticResource NocBarChipButtonStyle}"
+                            Visibility="Collapsed"
+                            Margin="0,2,6,2"
+                            Click="SilenceAlarm_Click"
+                            ToolTip="Silenciar ou retomar o alarme intermitente desta queda (Ctrl+M)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="StatusBarSilenceDot"
+                                     Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,5,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Down}"/>
+                            <TextBlock x:Name="StatusBarSilenceText"
+                                       Text="Silenciar"
+                                       FontFamily="Segoe UI"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Theme.Status.Accent.Down}"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Live NOC Clock -->
+                    <Border Style="{StaticResource NocStatChipStyle}" Margin="0,2,0,2">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="StatusBarClockText"
+                                       Text="00:00:00"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ClockFontSize}"
+                                       Foreground="{DynamicResource Theme.Text}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusBarDateText"
+                                       Text=""
+                                       Margin="6,0,0,0"
+                                       FontFamily="Segoe UI"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Left/Center zone: Grafana-style KPI Stat Panels (wraps cleanly on 9:16 portrait screens) -->
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+
+                    <!-- Availability / Health Gauge -->
+                    <Border x:Name="StatusBarHealthChip" Style="{StaticResource NocStatChipStyle}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="StatusBarHealthDot"
+                                     Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,6,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Up}"/>
+                            <TextBlock x:Name="StatusBarHealthPercentText"
+                                       Text="100%"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Status.Accent.Up}"
+                                       VerticalAlignment="Center"/>
+                            <Border x:Name="StatusBarHealthBarTrack"
+                                    Width="42"
+                                    Height="6"
+                                    Margin="7,0,7,0"
+                                    CornerRadius="3"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource Theme.Card.Sparkline.Background}"
+                                    BorderBrush="{DynamicResource Theme.Card.Border}"
+                                    BorderThickness="0.5">
+                                <Border x:Name="StatusBarHealthBarFill"
+                                        HorizontalAlignment="Left"
+                                        Width="42"
+                                        CornerRadius="3"
+                                        Background="{DynamicResource Theme.Status.Accent.Up}"/>
+                            </Border>
+                            <TextBlock x:Name="StatusBarHealthRatioText"
+                                       Text="0/0"
+                                       FontFamily="Consolas"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- UP Count -->
+                    <Border Style="{StaticResource NocStatChipStyle}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,5,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Up}"/>
+                            <TextBlock x:Name="StatusBarUpCountText"
+                                       Text="0"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Status.Accent.Up}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text=" UP"
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- DOWN Count -->
+                    <Border x:Name="StatusBarDownChip" Style="{StaticResource NocStatChipStyle}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,5,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Down}"/>
+                            <TextBlock x:Name="StatusBarDownCountText"
+                                       Text="0"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusBarDownLabelText"
+                                       Text=" DOWN"
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- WARN / High Latency Count (shown only when > 0) -->
+                    <Border x:Name="StatusBarWarnChip"
+                            Style="{StaticResource NocStatChipStyle}"
+                            Background="{DynamicResource Theme.Status.Badge.Indeterminate.Background}"
+                            BorderBrush="{DynamicResource Theme.Status.Accent.Indeterminate}"
+                            Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,5,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Indeterminate}"/>
+                            <TextBlock x:Name="StatusBarWarnCountText"
+                                       Text="0"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Status.Accent.Indeterminate}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text=" WARN"
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Status.Accent.Indeterminate}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- IDLE Count (shown only when > 0) -->
+                    <Border x:Name="StatusBarIdleChip"
+                            Style="{StaticResource NocStatChipStyle}"
+                            Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,5,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Inactive}"/>
+                            <TextBlock x:Name="StatusBarIdleCountText"
+                                       Text="0"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text=" IDLE"
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Average & Peak Latency -->
+                    <Border Style="{StaticResource NocStatChipStyle}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="AVG "
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusBarAvgLatencyText"
+                                       Text="--"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Text}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="  MAX "
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusBarMaxLatencyText"
+                                       Text="--"
+                                       FontFamily="Consolas"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Aggregate Packet Loss -->
+                    <Border x:Name="StatusBarLossChip" Style="{StaticResource NocStatChipStyle}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="LOSS "
+                                       FontFamily="Segoe UI"
+                                       FontWeight="SemiBold"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusBarLossText"
+                                       Text="0.0%"
+                                       FontFamily="Consolas"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                       Foreground="{DynamicResource Theme.Text}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Latest Status Event (clickable to open Status History F12) -->
+                    <Button x:Name="StatusBarLastEventButton"
+                            Style="{StaticResource NocBarChipButtonStyle}"
+                            Margin="0,2,6,2"
+                            Padding="8,3"
+                            Click="StatusBarLastEvent_Click"
+                            ToolTip="Clique para abrir o Historico de Status (F12)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="StatusBarLastEventDot"
+                                     Width="{DynamicResource StatusBar.DotSize}"
+                                     Height="{DynamicResource StatusBar.DotSize}"
+                                     Margin="0,0,6,0"
+                                     Fill="{DynamicResource Theme.Status.Accent.Inactive}"/>
+                            <TextBlock x:Name="StatusBarLastEventText"
+                                       Text="Sem alertas"
+                                       FontFamily="Segoe UI"
+                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       MaxWidth="280"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

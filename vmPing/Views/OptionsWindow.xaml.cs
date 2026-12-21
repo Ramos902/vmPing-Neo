@@ -255,6 +255,10 @@ namespace vmPing.Views
         {
             IsProbeSpacingEnabled.IsChecked = ApplicationOptions.IsProbeSpacingEnabled;
             IsDownPulseAnimationEnabled.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
+            IsStatusBarVisible.IsChecked = ApplicationOptions.IsStatusBarVisible;
+            int zoom = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180);
+            UiZoomSlider.Value = zoom;
+            UiZoomValueText.Text = $"{zoom}%";
 
             // Built-in themes first, followed by custom themes.
             _themes = new ObservableCollection<ColorTheme>(ColorTheme.CreateBuiltInThemes());
@@ -780,6 +784,8 @@ namespace vmPing.Views
         {
             ApplicationOptions.IsProbeSpacingEnabled = IsProbeSpacingEnabled.IsChecked == true;
             ApplicationOptions.IsDownPulseAnimationEnabled = IsDownPulseAnimationEnabled.IsChecked == true;
+            ApplicationOptions.IsStatusBarVisible = IsStatusBarVisible.IsChecked == true;
+            ApplicationOptions.UiZoomPercent = Math.Clamp((int)Math.Round(UiZoomSlider.Value), 75, 180);
             ApplicationOptions.CustomThemes = _themes.Where(t => !t.IsBuiltIn).ToList();
 
             // The selected theme sets the built-in mode. A custom theme also sets the probe colors.
@@ -1204,6 +1210,19 @@ namespace vmPing.Views
             ConfigurationReloaded = true;
             PopulateAllTabs();
             ConfigEditorStatus.Text = "Default configuration restored and applied.";
+        }
+
+        private void UiZoomSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (UiZoomValueText != null)
+            {
+                UiZoomValueText.Text = $"{(int)Math.Round(e.NewValue)}%";
+            }
+        }
+
+        private void ResetUiZoom_Click(object sender, RoutedEventArgs e)
+        {
+            UiZoomSlider.Value = 100;
         }
 
         private void Window_SourceInitialized(object sender, EventArgs e)

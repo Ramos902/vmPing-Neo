@@ -267,31 +267,48 @@ namespace vmPing.Converters
                 return 13.0;
             }
 
+            double zoomScale = 1.0;
+            if (values.Length >= 5 && values[4] is double z && !double.IsNaN(z) && z > 0)
+            {
+                zoomScale = Math.Clamp(z, 0.75, 1.8);
+            }
+
             string displayAlias = values[2] as string;
             string hostLine = values[3] as string;
             string text = !string.IsNullOrWhiteSpace(displayAlias)
                 ? displayAlias.Trim()
                 : (hostLine ?? string.Empty).Trim();
 
-            // Base ceiling based on both height and width of the card.
-            double maxSize;
-            if (cardHeight >= 150 && cardWidth >= 240) maxSize = 16.0;
-            else if (cardHeight >= 105 && cardWidth >= 190) maxSize = 14.0;
-            else if (cardHeight >= 80 && cardWidth >= 145) maxSize = 12.5;
-            else maxSize = 11.5;
+            // Base ceiling based on both height and width of the card, scaled by user Display Zoom.
+            double baseMaxSize;
+            if (cardHeight >= 150 && cardWidth >= 240) baseMaxSize = 16.0;
+            else if (cardHeight >= 105 && cardWidth >= 190) baseMaxSize = 14.0;
+            else if (cardHeight >= 80 && cardWidth >= 145) baseMaxSize = 12.5;
+            else baseMaxSize = 11.5;
+
+            double heightCeiling = Math.Max(11.0, cardHeight * 0.32);
+            double maxSize = Math.Min(heightCeiling, baseMaxSize * zoomScale);
 
             if (text.Length == 0)
             {
-                return maxSize;
+                return Math.Round(maxSize * 2.0) / 2.0;
             }
 
             // Reserve space for status glyph, probe type tag, button, and padding.
-            double chromeWidth = cardWidth > 300 ? 110.0 : 66.0;
+            double chromeWidth = cardWidth > 300 ? 110.0 : 62.0;
             double availableTextWidth = Math.Max(40.0, cardWidth - chromeWidth);
 
-            // Estimate average glyph width (~0.62em for SemiBold uppercase Segoe UI).
-            double fitSize = availableTextWidth / (text.Length * 0.62);
-            double clamped = Math.Max(9.5, Math.Min(maxSize, fitSize));
+            // Estimate average glyph width (~0.60em for SemiBold Segoe UI).
+            double fitSize = availableTextWidth / (text.Length * 0.60);
+
+            // When zooming up, let text grow noticeably while staying within vertical bounds
+            // (long aliases smoothly trim with ellipsis only if wider than the card).
+            double zoomedFitAllowance = zoomScale > 1.0
+                ? fitSize * (1.0 + (zoomScale - 1.0) * 0.55)
+                : fitSize;
+
+            double minSize = Math.Clamp(9.5 * zoomScale, 8.0, Math.Min(15.0, heightCeiling));
+            double clamped = Math.Max(minSize, Math.Min(maxSize, zoomedFitAllowance));
             return Math.Round(clamped * 2.0) / 2.0;
         }
 

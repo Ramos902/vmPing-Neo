@@ -47,6 +47,13 @@ namespace vmPing.Controls
                 typeof(LatencySparkline),
                 new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
 
+        public static readonly DependencyProperty ZoomScaleProperty =
+            DependencyProperty.Register(
+                nameof(ZoomScale),
+                typeof(double),
+                typeof(LatencySparkline),
+                new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
         public PingStatistics Statistics
         {
             get => (PingStatistics)GetValue(StatisticsProperty);
@@ -75,6 +82,12 @@ namespace vmPing.Controls
         {
             get => (Brush)GetValue(LabelBrushProperty);
             set => SetValue(LabelBrushProperty, value);
+        }
+
+        public double ZoomScale
+        {
+            get => (double)GetValue(ZoomScaleProperty);
+            set => SetValue(ZoomScaleProperty, value);
         }
 
         private PingStatistics _subscribedStatistics;
@@ -199,10 +212,11 @@ namespace vmPing.Controls
             double stepX = slotCount > 1 ? plotWidth / (slotCount - 1) : plotWidth;
             int startOffset = slotCount - samples.Length;
 
+            double zoom = Math.Clamp(ZoomScale, 0.75, 1.8);
             Brush strokeBrush = StrokeBrush ?? Brushes.MediumSeaGreen;
             Color strokeColor = strokeBrush is SolidColorBrush scb ? scb.Color : Colors.MediumSeaGreen;
 
-            Pen linePen = new Pen(strokeBrush, 1.8)
+            Pen linePen = new Pen(strokeBrush, 1.8 * Math.Clamp(zoom, 0.85, 1.5))
             {
                 LineJoin = PenLineJoin.Round,
                 StartLineCap = PenLineCap.Round,
@@ -218,7 +232,7 @@ namespace vmPing.Controls
             areaBrush.Freeze();
 
             Brush timeoutBrush = TimeoutBrush ?? Brushes.IndianRed;
-            Pen timeoutPen = new Pen(timeoutBrush, 2.0)
+            Pen timeoutPen = new Pen(timeoutBrush, 2.0 * Math.Clamp(zoom, 0.85, 1.5))
             {
                 StartLineCap = PenLineCap.Round,
                 EndLineCap = PenLineCap.Round
@@ -295,23 +309,25 @@ namespace vmPing.Controls
                 if (lastValidPoint.HasValue)
                 {
                     // Soft halo + crisp dot on the latest valid reply.
+                    double dotScale = Math.Clamp(zoom, 0.85, 1.45);
                     SolidColorBrush haloBrush = new SolidColorBrush(Color.FromArgb(70, strokeColor.R, strokeColor.G, strokeColor.B));
                     haloBrush.Freeze();
-                    dc.DrawEllipse(haloBrush, null, lastValidPoint.Value, 4.5, 4.5);
-                    dc.DrawEllipse(strokeBrush, null, lastValidPoint.Value, 2.4, 2.4);
+                    dc.DrawEllipse(haloBrush, null, lastValidPoint.Value, 4.5 * dotScale, 4.5 * dotScale);
+                    dc.DrawEllipse(strokeBrush, null, lastValidPoint.Value, 2.4 * dotScale, 2.4 * dotScale);
                 }
 
                 // Subtle peak label in the top-right corner when height allows.
-                if (height >= 26)
+                if (height >= 24)
                 {
                     double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+                    double labelFontSize = Math.Clamp(9.5 * zoom, 8.0, Math.Min(15.0, height * 0.45));
                     string labelText = maxVal < 1 ? "<1 ms" : $"{maxVal} ms";
                     FormattedText ft = new FormattedText(
                         labelText,
                         CultureInfo.CurrentCulture,
                         FlowDirection.LeftToRight,
                         new Typeface("Segoe UI"),
-                        9.5,
+                        labelFontSize,
                         LabelBrush ?? Brushes.Gray,
                         dpi);
                     dc.DrawText(ft, new Point(Math.Max(padX, width - padX - ft.Width - 2), 1));

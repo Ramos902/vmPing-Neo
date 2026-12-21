@@ -83,6 +83,8 @@ namespace vmPing.Configuration
         public static bool IsChartVisible { get; set; } = true;
         public static bool IsCompactModeEnabled { get; set; } = false;
         public static bool IsDownPulseAnimationEnabled { get; set; } = true;
+        public static bool IsStatusBarVisible { get; set; } = true;
+        public static int UiZoomPercent { get; set; } = 100;
 
         static ApplicationOptions()
         {
@@ -157,6 +159,8 @@ namespace vmPing.Configuration
             IsChartVisible = true;
             IsCompactModeEnabled = false;
             IsDownPulseAnimationEnabled = true;
+            IsStatusBarVisible = true;
+            UiZoomPercent = 100;
 
             UpdatePingOptions();
         }

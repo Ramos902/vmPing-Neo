@@ -1065,6 +1065,53 @@
                                 Highlight offline hosts with a continuous pulsing red border until they recover.
                             </Label>
                         </DockPanel>
+                        <!-- Grafana-style bottom status summary bar -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsStatusBarVisible"
+                                      Content="Show bottom status summary bar"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Status summary bar">
+                                Show a Grafana-style NOC telemetry bar at the bottom with uptime %, UP/DOWN counts, average latency, packet loss, latest alert, silence alarm button, and live clock.
+                            </Label>
+                        </DockPanel>
+
+                        <!-- Display Zoom -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Display zoom"
+                                   Margin="0,18,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Slider Name="UiZoomSlider"
+                                    Style="{DynamicResource SliderStyle}"
+                                    Minimum="75"
+                                    Maximum="180"
+                                    Value="100"
+                                    TickFrequency="5"
+                                    SmallChange="5"
+                                    LargeChange="10"
+                                    IsSnapToTickEnabled="True"
+                                    TickPlacement="BottomRight"
+                                    Width="210"
+                                    ValueChanged="UiZoomSlider_ValueChanged"/>
+                            <TextBlock Name="UiZoomValueText"
+                                       Text="100%"
+                                       FontWeight="SemiBold"
+                                       Margin="12,0,0,0"
+                                       Width="48"/>
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Content="Reset"
+                                    Padding="10,3"
+                                    Margin="6,0,0,0"
+                                    Click="ResetUiZoom_Click"/>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Scales hostnames, status badges, latency, charts, statistics, and bottom bar without overflowing the screen. Shortcut: Ctrl + Mouse Wheel or Ctrl + / Ctrl - / Ctrl 0."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"/>
                     </DockPanel>
                 </ScrollViewer>
             </TabItem>

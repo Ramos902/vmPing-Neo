@@ -31,6 +31,8 @@ namespace vmPing.Views
         private WindowStyle _preFullScreenWindowStyle;
         private ResizeMode _preFullScreenResizeMode;
         private Rect _preFullScreenBounds;
+        private bool _isUpdatingZoomSlider;
+        private readonly DispatcherTimer _statusBarTimer;
 
         public static readonly DependencyProperty IsDownPulseEnabledProperty =
             DependencyProperty.Register(
@@ -45,6 +47,19 @@ namespace vmPing.Views
             set => SetValue(IsDownPulseEnabledProperty, value);
         }
 
+        public static readonly DependencyProperty UiZoomScaleProperty =
+            DependencyProperty.Register(
+                nameof(UiZoomScale),
+                typeof(double),
+                typeof(MainWindow),
+                new PropertyMetadata(1.0));
+
+        public double UiZoomScale
+        {
+            get => (double)GetValue(UiZoomScaleProperty);
+            set => SetValue(UiZoomScaleProperty, value);
+        }
+
         public static readonly RoutedCommand OptionsCommand = new RoutedCommand();
         public static readonly RoutedCommand StartStopCommand = new RoutedCommand();
         public static readonly RoutedCommand HelpCommand = new RoutedCommand();
@@ -56,6 +71,9 @@ namespace vmPing.Views
         public static readonly RoutedCommand StatusHistoryCommand = new RoutedCommand();
         public static readonly RoutedCommand FullScreenCommand = new RoutedCommand();
         public static readonly RoutedCommand SilenceAlarmCommand = new RoutedCommand();
+        public static readonly RoutedCommand ZoomInCommand = new RoutedCommand();
+        public static readonly RoutedCommand ZoomOutCommand = new RoutedCommand();
+        public static readonly RoutedCommand ZoomResetCommand = new RoutedCommand();
 
         public MainWindow()
         {
@@ -67,10 +85,20 @@ namespace vmPing.Views
                 RefreshProbeSpacing();
                 RefreshQuickThemeMenu();
                 RefreshAlarmMenu();
+                RefreshNocStatusBar();
             };
             DownAlertManager.StateChanged += DownAlertManager_StateChanged;
             ProbeTypeMenu.CustomPopupPlacementCallback = PlaceProbeTypeMenu;
+
+            _statusBarTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            _statusBarTimer.Tick += (sender, e) => RefreshNocStatusBar();
+
             InitializeApplication();
+            _statusBarTimer.Start();
+            RefreshNocStatusBar();
         }
 
         private void InitializeApplication()
@@ -182,6 +210,7 @@ namespace vmPing.Views
             RefreshViewModes();
             RefreshQuickThemeMenu();
             RefreshAlarmMenu();
+            RefreshNocStatusBar();
 
             // Set always on top state.
             Topmost = ApplicationOptions.IsAlwaysOnTopEnabled;
@@ -230,7 +259,36 @@ namespace vmPing.Views
             ToggleCompactMenu.IsChecked = ApplicationOptions.IsCompactModeEnabled;
             ToggleModernCardsMenu.IsChecked = ApplicationOptions.IsModernCardStyleEnabled;
             ToggleDownPulseMenu.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
+            ToggleStatusBarMenu.IsChecked = ApplicationOptions.IsStatusBarVisible;
             IsDownPulseEnabled = ApplicationOptions.IsDownPulseAnimationEnabled;
+
+            int zoomPercent = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180);
+            ApplicationOptions.UiZoomPercent = zoomPercent;
+            UiZoomScale = zoomPercent / 100.0;
+
+            _isUpdatingZoomSlider = true;
+            try
+            {
+                if (ZoomSlider != null)
+                {
+                    ZoomSlider.Value = zoomPercent;
+                }
+                if (ZoomMenuValueText != null)
+                {
+                    ZoomMenuValueText.Text = $"{zoomPercent}%";
+                }
+            }
+            finally
+            {
+                _isUpdatingZoomSlider = false;
+            }
+
+            if (NocStatusBar != null)
+            {
+                NocStatusBar.Visibility = ApplicationOptions.IsStatusBarVisible
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
 
             Resources["Probe.ModernChromeVisibility"] = ApplicationOptions.IsModernCardStyleEnabled
                 ? Visibility.Visible
@@ -283,33 +341,49 @@ namespace vmPing.Views
 
             bool isCompact = ApplicationOptions.IsCompactModeEnabled;
             bool chartsEnabled = ApplicationOptions.IsChartVisible;
+            double zoom = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180) / 100.0;
+            double effectiveCellHeight = cellHeight / Math.Max(1.0, zoom * 0.85);
 
             // Show the full scrolling ping log only when cards have enough room for header + chart + log + stats + footer.
             bool showPingLog = !chartsEnabled
-                ? cellHeight >= 105
-                : cellHeight >= (isCompact ? 148 : 162);
+                ? effectiveCellHeight >= 105
+                : effectiveCellHeight >= (isCompact ? 148 : 162);
 
             // Auto-hide the chart only when the card is too short to fit header + chart + stats + footer cleanly.
-            bool showChart = chartsEnabled && cellHeight >= 76;
-            bool showStats = cellHeight >= 58;
-            bool showAvgLatency = cellWidth >= 165;
+            bool showChart = chartsEnabled && effectiveCellHeight >= 74;
+            bool showStats = effectiveCellHeight >= 54;
+            bool showAvgLatency = cellWidth >= (160 * Math.Min(zoom, 1.35));
 
             bool isUltraDense = cellHeight < 98;
             bool isDense = isCompact || cellHeight < 138;
 
-            Resources["Probe.AccentHeight"] = isDense ? 2.0 : 3.0;
+            double baseBadgeFont = isUltraDense ? 8.5 : (isDense ? 9.5 : 10.0);
+            double baseLatencyFont = isUltraDense ? 10.0 : (isDense ? 11.0 : 12.0);
+            double baseAvgFont = isDense ? 9.5 : 10.5;
+            double baseStatsFont = isUltraDense ? 9.5 : (isDense ? 10.5 : 11.5);
+            double baseFooterIcon = isUltraDense ? 11.0 : (isDense ? 12.0 : 14.0);
+            double baseFooterGlyph = isUltraDense ? 11.0 : (isDense ? 12.0 : 13.0);
+
+            double textCap = Math.Max(11.0, cellHeight * 0.28);
+
+            Resources["Probe.AccentHeight"] = Math.Round((isDense ? 2.0 : 3.0) * Math.Clamp(zoom, 0.9, 1.4), 1);
             Resources["Probe.BadgeMargin"] = isUltraDense
                 ? new Thickness(3, 1, 3, 1)
                 : (isDense ? new Thickness(3, 2, 3, 2) : new Thickness(4, 4, 4, 4));
-            Resources["Probe.BadgePadding"] = isDense ? new Thickness(5, 1, 5, 1) : new Thickness(7, 2, 7, 2);
-            Resources["Probe.BadgeFontSize"] = isUltraDense ? 8.5 : (isDense ? 9.5 : 10.0);
+            Resources["Probe.BadgePadding"] = isDense
+                ? new Thickness(Math.Round(5 * Math.Min(zoom, 1.25)), 1, Math.Round(5 * Math.Min(zoom, 1.25)), 1)
+                : new Thickness(Math.Round(7 * Math.Min(zoom, 1.25)), 2, Math.Round(7 * Math.Min(zoom, 1.25)), 2);
+            Resources["Probe.BadgeDotSize"] = Math.Clamp(Math.Round(6.0 * zoom, 1), 5.0, 10.0);
+            Resources["Probe.BadgeFontSize"] = Math.Min(textCap, Math.Round(baseBadgeFont * zoom * 2.0) / 2.0);
 
-            Resources["Probe.LatencyFontSize"] = isUltraDense ? 10.0 : (isDense ? 11.0 : 12.0);
-            Resources["Probe.AvgLatencyFontSize"] = isDense ? 9.5 : 10.5;
+            Resources["Probe.LatencyFontSize"] = Math.Min(textCap, Math.Round(baseLatencyFont * zoom * 2.0) / 2.0);
+            Resources["Probe.AvgLatencyFontSize"] = Math.Min(textCap, Math.Round(baseAvgFont * zoom * 2.0) / 2.0);
             Resources["Probe.AvgLatencyVisibility"] = showAvgLatency ? Visibility.Visible : Visibility.Collapsed;
 
             Resources["Probe.ChartVisibility"] = showChart ? Visibility.Visible : Visibility.Collapsed;
             Resources["Probe.OutputLogVisibility"] = showPingLog ? Visibility.Visible : Visibility.Collapsed;
+            Resources["Probe.OutputFontSize"] = Math.Round(ApplicationOptions.ProbeFontSize * zoom * 2.0) / 2.0;
+            Resources["Probe.ToolFontSize"] = Math.Round(ApplicationOptions.ToolFontSize * zoom * 2.0) / 2.0;
 
             // When the ping log is hidden, let the sparkline span both middle rows and stretch smoothly to fit.
             if (showChart && !showPingLog)
@@ -330,7 +404,7 @@ namespace vmPing.Views
             }
 
             Resources["Probe.StatsVisibility"] = showStats ? Visibility.Visible : Visibility.Collapsed;
-            Resources["Probe.StatsFontSize"] = isUltraDense ? 9.5 : (isDense ? 10.5 : 11.5);
+            Resources["Probe.StatsFontSize"] = Math.Min(textCap, Math.Round(baseStatsFont * zoom * 2.0) / 2.0);
             Resources["Probe.StatsMargin"] = isUltraDense
                 ? new Thickness(5, 1, 5, 1)
                 : (isDense ? new Thickness(6, 1.5, 6, 2) : new Thickness(8, 3, 8, 3));
@@ -341,11 +415,19 @@ namespace vmPing.Views
             Resources["Probe.FooterButtonPadding"] = isUltraDense
                 ? new Thickness(5, 0, 5, 0)
                 : (isDense ? new Thickness(7, 0, 7, 0) : new Thickness(10, 0, 10, 0));
-            Resources["Probe.FooterIconSize"] = isUltraDense ? 11.0 : (isDense ? 12.0 : 14.0);
+            Resources["Probe.FooterButtonFontSize"] = Math.Min(textCap, Math.Round(12.5 * zoom * 2.0) / 2.0);
+            Resources["Probe.FooterIconSize"] = Math.Clamp(Math.Round(baseFooterIcon * zoom, 1), 10.0, 22.0);
             Resources["Probe.FooterIconMargin"] = isUltraDense
                 ? new Thickness(0, 2, 0, 2)
                 : (isDense ? new Thickness(0, 3, 0, 3) : new Thickness(0, 5, 0, 5));
-            Resources["Probe.FooterGlyphSize"] = isUltraDense ? 11.0 : (isDense ? 12.0 : 13.0);
+            Resources["Probe.FooterGlyphSize"] = Math.Clamp(Math.Round(baseFooterGlyph * zoom, 1), 10.0, 22.0);
+
+            // Scale Grafana-style bottom status bar typography harmoniously with zoom.
+            double barZoom = Math.Clamp(zoom, 0.85, 1.45);
+            Resources["StatusBar.LabelFontSize"] = Math.Round(10.5 * barZoom * 2.0) / 2.0;
+            Resources["StatusBar.ValueFontSize"] = Math.Round(12.0 * barZoom * 2.0) / 2.0;
+            Resources["StatusBar.ClockFontSize"] = Math.Round(12.5 * barZoom * 2.0) / 2.0;
+            Resources["StatusBar.DotSize"] = Math.Clamp(Math.Round(7.0 * barZoom, 1), 6.0, 11.0);
         }
 
         private void ToggleFullScreen_Click(object sender, RoutedEventArgs e)
@@ -469,6 +551,16 @@ namespace vmPing.Views
             }
         }
 
+        private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                int delta = e.Delta > 0 ? 5 : -5;
+                SetUiZoomPercent(ApplicationOptions.UiZoomPercent + delta);
+                e.Handled = true;
+            }
+        }
+
         private void RefreshQuickThemeMenu()
         {
             bool isBuiltIn = string.IsNullOrEmpty(ApplicationOptions.CustomThemeName);
@@ -511,34 +603,309 @@ namespace vmPing.Views
             TrySaveVisualPreferences();
         }
 
+        private void ToggleStatusBar_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsStatusBarVisible = ToggleStatusBarMenu.IsChecked;
+            RefreshViewModes();
+            RefreshNocStatusBar();
+            TrySaveVisualPreferences();
+        }
+
+        private void SetUiZoomPercent(int zoomPercent)
+        {
+            int clamped = Math.Clamp(zoomPercent, 75, 180);
+            if (clamped == ApplicationOptions.UiZoomPercent)
+            {
+                return;
+            }
+
+            ApplicationOptions.UiZoomPercent = clamped;
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
+        private void ZoomIn_Click(object sender, RoutedEventArgs e)
+        {
+            SetUiZoomPercent(ApplicationOptions.UiZoomPercent + 10);
+        }
+
+        private void ZoomOut_Click(object sender, RoutedEventArgs e)
+        {
+            SetUiZoomPercent(ApplicationOptions.UiZoomPercent - 10);
+        }
+
+        private void ZoomReset_Click(object sender, RoutedEventArgs e)
+        {
+            SetUiZoomPercent(100);
+        }
+
+        private void ZoomInExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            SetUiZoomPercent(ApplicationOptions.UiZoomPercent + 10);
+        }
+
+        private void ZoomOutExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            SetUiZoomPercent(ApplicationOptions.UiZoomPercent - 10);
+        }
+
+        private void ZoomResetExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            SetUiZoomPercent(100);
+        }
+
+        private void ZoomSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isUpdatingZoomSlider || !IsLoaded)
+            {
+                return;
+            }
+
+            SetUiZoomPercent((int)Math.Round(e.NewValue));
+        }
+
+        private void ZoomPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string tag && int.TryParse(tag, out int percent))
+            {
+                SetUiZoomPercent(percent);
+            }
+        }
+
+        private void StatusBarLastEvent_Click(object sender, RoutedEventArgs e)
+        {
+            StatusHistoryExecute(null, null);
+        }
+
+        private void RefreshNocStatusBar()
+        {
+            if (NocStatusBar == null || !ApplicationOptions.IsStatusBarVisible)
+            {
+                return;
+            }
+
+            DateTime now = DateTime.Now;
+            StatusBarClockText.Text = now.ToString("HH:mm:ss");
+            StatusBarDateText.Text = now.ToString("dd/MM");
+
+            int totalMonitored = 0;
+            int upCount = 0;
+            int downCount = 0;
+            int warnCount = 0;
+            int idleCount = 0;
+
+            double latencySum = 0;
+            int latencySamples = 0;
+            long peakLatency = 0;
+            ulong totalSent = 0;
+            ulong totalLost = 0;
+
+            foreach (Probe probe in _probes)
+            {
+                if (probe == null || probe.IsComment || string.IsNullOrWhiteSpace(probe.Hostname))
+                {
+                    continue;
+                }
+
+                totalMonitored++;
+                switch (probe.Status)
+                {
+                    case ProbeStatus.Up:
+                        upCount++;
+                        break;
+                    case ProbeStatus.Down:
+                    case ProbeStatus.Error:
+                        downCount++;
+                        break;
+                    case ProbeStatus.Indeterminate:
+                    case ProbeStatus.LatencyHigh:
+                        warnCount++;
+                        break;
+                    default:
+                        idleCount++;
+                        break;
+                }
+
+                if (probe.Type == ProbeType.Ping && probe.Statistics != null)
+                {
+                    totalSent += probe.Statistics.Sent;
+                    totalLost += probe.Statistics.Lost;
+
+                    if (probe.Statistics.LastLatency.HasValue && !probe.Statistics.LastWasTimeout)
+                    {
+                        long last = probe.Statistics.LastLatency.Value;
+                        latencySum += last;
+                        latencySamples++;
+                        if (last > peakLatency)
+                        {
+                            peakLatency = last;
+                        }
+                    }
+                }
+            }
+
+            // Availability / health gauge.
+            int activeTracked = upCount + downCount + warnCount;
+            double healthRatio = activeTracked > 0 ? (double)(upCount + warnCount) / activeTracked : 0.0;
+            double healthPercent = activeTracked > 0 ? healthRatio * 100.0 : 0.0;
+
+            System.Windows.Media.Brush accentUp = (System.Windows.Media.Brush)FindResource("Theme.Status.Accent.Up");
+            System.Windows.Media.Brush accentDown = (System.Windows.Media.Brush)FindResource("Theme.Status.Accent.Down");
+            System.Windows.Media.Brush accentWarn = (System.Windows.Media.Brush)FindResource("Theme.Status.Accent.Indeterminate");
+            System.Windows.Media.Brush accentIdle = (System.Windows.Media.Brush)FindResource("Theme.Status.Accent.Inactive");
+            System.Windows.Media.Brush textPrimary = (System.Windows.Media.Brush)FindResource("Theme.Text");
+            System.Windows.Media.Brush textSecondary = (System.Windows.Media.Brush)FindResource("Theme.Text.Secondary");
+            System.Windows.Media.Brush cardBg = (System.Windows.Media.Brush)FindResource("Theme.Card.Background");
+            System.Windows.Media.Brush cardBorder = (System.Windows.Media.Brush)FindResource("Theme.Card.Border");
+            System.Windows.Media.Brush downBadgeBg = (System.Windows.Media.Brush)FindResource("Theme.Status.Badge.Down.Background");
+
+            System.Windows.Media.Brush healthBrush = activeTracked == 0
+                ? accentIdle
+                : (downCount > 0 ? accentDown : (warnCount > 0 ? accentWarn : accentUp));
+
+            StatusBarHealthDot.Fill = healthBrush;
+            StatusBarHealthPercentText.Foreground = healthBrush;
+            StatusBarHealthPercentText.Text = activeTracked > 0
+                ? (healthPercent >= 99.95 ? "100%" : $"{healthPercent:0.0}%")
+                : "--";
+            StatusBarHealthBarFill.Background = healthBrush;
+            StatusBarHealthBarFill.Width = Math.Round(StatusBarHealthBarTrack.Width * healthRatio, 1);
+            StatusBarHealthRatioText.Text = $"{upCount}/{totalMonitored}";
+
+            // Status stat panels.
+            StatusBarUpCountText.Text = upCount.ToString();
+            StatusBarDownCountText.Text = downCount.ToString();
+            if (downCount > 0)
+            {
+                StatusBarDownChip.Background = downBadgeBg;
+                StatusBarDownChip.BorderBrush = accentDown;
+                StatusBarDownCountText.Foreground = accentDown;
+                StatusBarDownLabelText.Foreground = accentDown;
+            }
+            else
+            {
+                StatusBarDownChip.Background = cardBg;
+                StatusBarDownChip.BorderBrush = cardBorder;
+                StatusBarDownCountText.Foreground = textSecondary;
+                StatusBarDownLabelText.Foreground = textSecondary;
+            }
+
+            StatusBarWarnCountText.Text = warnCount.ToString();
+            StatusBarWarnChip.Visibility = warnCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            StatusBarIdleCountText.Text = idleCount.ToString();
+            StatusBarIdleChip.Visibility = idleCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Latency telemetry.
+            if (latencySamples > 0)
+            {
+                double avgMs = latencySum / latencySamples;
+                StatusBarAvgLatencyText.Text = avgMs < 1.0 ? "<1 ms" : $"{avgMs:0} ms";
+                StatusBarMaxLatencyText.Text = peakLatency < 1 ? "<1 ms" : $"{peakLatency} ms";
+            }
+            else
+            {
+                StatusBarAvgLatencyText.Text = "--";
+                StatusBarMaxLatencyText.Text = "--";
+            }
+
+            // Packet loss telemetry.
+            if (totalSent > 0)
+            {
+                double lossPct = (double)totalLost * 100.0 / totalSent;
+                StatusBarLossText.Text = lossPct == 0 ? "0.0%" : $"{lossPct:0.0}%";
+                StatusBarLossText.Foreground = lossPct >= 5.0 ? accentDown : (lossPct > 0.0 ? accentWarn : textPrimary);
+            }
+            else
+            {
+                StatusBarLossText.Text = "0.0%";
+                StatusBarLossText.Foreground = textSecondary;
+            }
+
+            // Latest alert event from status log.
+            Models.StatusChange latestAlert = null;
+            for (int i = Probe.StatusChangeLog.Count - 1; i >= 0; i--)
+            {
+                Models.StatusChange entry = Probe.StatusChangeLog[i];
+                if (entry.Status == ProbeStatus.Down
+                    || entry.Status == ProbeStatus.Up
+                    || entry.Status == ProbeStatus.LatencyHigh
+                    || entry.Status == ProbeStatus.LatencyNormal)
+                {
+                    if (!entry.HasStatusBeenCleared || entry.Status == ProbeStatus.Down || entry.Status == ProbeStatus.LatencyHigh)
+                    {
+                        latestAlert = entry;
+                        break;
+                    }
+                    if (latestAlert == null)
+                    {
+                        latestAlert = entry;
+                    }
+                }
+            }
+
+            if (latestAlert != null)
+            {
+                string hostName = !string.IsNullOrWhiteSpace(latestAlert.Alias)
+                    ? latestAlert.Alias
+                    : latestAlert.Hostname;
+                string statusText = latestAlert.Status == ProbeStatus.Down ? "OFFLINE"
+                    : latestAlert.Status == ProbeStatus.Up ? "ONLINE"
+                    : latestAlert.Status == ProbeStatus.LatencyHigh ? "HIGH MS"
+                    : "NORMAL";
+                StatusBarLastEventDot.Fill = latestAlert.Status == ProbeStatus.Down ? accentDown
+                    : latestAlert.Status == ProbeStatus.Up ? accentUp
+                    : accentWarn;
+                StatusBarLastEventText.Text = $"{latestAlert.Timestamp:HH:mm} · {hostName} ({statusText})";
+                StatusBarLastEventText.Foreground = latestAlert.Status == ProbeStatus.Down ? accentDown : textPrimary;
+                StatusBarLastEventButton.ToolTip = $"Ultimo evento: {latestAlert.Timestamp:HH:mm:ss} - {hostName} ({statusText})\nClique para abrir o Historico (F12)";
+            }
+            else
+            {
+                StatusBarLastEventDot.Fill = accentIdle;
+                StatusBarLastEventText.Text = "Sem alertas";
+                StatusBarLastEventText.Foreground = textSecondary;
+                StatusBarLastEventButton.ToolTip = "Clique para abrir o Historico de Status (F12)";
+            }
+        }
+
         private void DownAlertManager_StateChanged(object sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(RefreshAlarmMenu));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshAlarmMenu();
+                RefreshNocStatusBar();
+            }));
         }
 
         private void RefreshAlarmMenu()
         {
-            if (SilenceAlarmMenu == null)
+            if (StatusBarSilenceButton == null)
             {
                 return;
             }
 
             if (!DownAlertManager.IsRepeatAlarmActive)
             {
-                SilenceAlarmMenu.Visibility = Visibility.Collapsed;
+                StatusBarSilenceButton.Visibility = Visibility.Collapsed;
                 return;
             }
 
             int downCount = DownAlertManager.DownCount;
             bool isSilenced = DownAlertManager.IsSilenced;
-            string hostWord = downCount == 1 ? "down" : "down";
-
-            SilenceAlarmMenu.Visibility = Visibility.Visible;
-            SilenceAlarmMenu.Header = isSilenced
-                ? $"Alarm Silenced ({downCount} {hostWord})"
-                : $"Silence Alarm ({downCount} {hostWord})";
-            SilenceAlarmMenu.Foreground = (System.Windows.Media.Brush)FindResource(
+            System.Windows.Media.Brush activeBrush = (System.Windows.Media.Brush)FindResource(
                 isSilenced ? "Theme.Text.Secondary" : "Theme.Status.Accent.Down");
+
+            StatusBarSilenceButton.Visibility = Visibility.Visible;
+            StatusBarSilenceText.Text = isSilenced
+                ? $"Silenciado ({downCount})"
+                : $"Silenciar ({downCount})";
+            StatusBarSilenceText.Foreground = activeBrush;
+            StatusBarSilenceDot.Fill = activeBrush;
+            StatusBarSilenceButton.Background = (System.Windows.Media.Brush)FindResource(
+                isSilenced ? "Theme.Card.Background" : "Theme.Status.Badge.Down.Background");
+            StatusBarSilenceButton.BorderBrush = (System.Windows.Media.Brush)FindResource(
+                isSilenced ? "Theme.Card.Border" : "Theme.Status.Accent.Down");
         }
 
         private void SilenceAlarm_Click(object sender, RoutedEventArgs e)
@@ -603,6 +970,9 @@ namespace vmPing.Views
             CommandBindings.Add(new CommandBinding(StatusHistoryCommand, StatusHistoryExecute));
             CommandBindings.Add(new CommandBinding(FullScreenCommand, FullScreenExecute));
             CommandBindings.Add(new CommandBinding(SilenceAlarmCommand, SilenceAlarmExecute));
+            CommandBindings.Add(new CommandBinding(ZoomInCommand, ZoomInExecute));
+            CommandBindings.Add(new CommandBinding(ZoomOutCommand, ZoomOutExecute));
+            CommandBindings.Add(new CommandBinding(ZoomResetCommand, ZoomResetExecute));
             
             InputBindings.Add(new InputBinding(
                 OptionsCommand,
@@ -613,6 +983,24 @@ namespace vmPing.Views
             InputBindings.Add(new InputBinding(
                 SilenceAlarmCommand,
                 new KeyGesture(Key.M, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                ZoomInCommand,
+                new KeyGesture(Key.OemPlus, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                ZoomInCommand,
+                new KeyGesture(Key.Add, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                ZoomOutCommand,
+                new KeyGesture(Key.OemMinus, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                ZoomOutCommand,
+                new KeyGesture(Key.Subtract, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                ZoomResetCommand,
+                new KeyGesture(Key.D0, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                ZoomResetCommand,
+                new KeyGesture(Key.NumPad0, ModifierKeys.Control)));
             InputBindings.Add(new InputBinding(
                 StartStopCommand,
                 new KeyGesture(Key.F5)));
@@ -1434,6 +1822,7 @@ namespace vmPing.Views
             System.Windows.Forms.ToolStripMenuItem menuExit = new System.Windows.Forms.ToolStripMenuItem("Exit vmPing");
             menuExit.Click += (s, args) =>
             {
+                _statusBarTimer.Stop();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.Clear();
                 SaveWindowPlacement();
@@ -1511,6 +1900,7 @@ namespace vmPing.Views
             }
             else
             {
+                _statusBarTimer.Stop();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.Clear();
                 SaveWindowPlacement();
