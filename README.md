@@ -4,6 +4,14 @@
 
 Each monitored host gets its own responsive, color-coded tile with live latency sparklines, real-time statistics, and visual/audio outage alerting.
 
+## Before & After
+
+| Classic vmPing (Original) | vmPing-Neo (`NocSlate` Theme) |
+| :---: | :---: |
+| ![Classic vmPing](screenshots/vmPing-MainWindow02.png "Classic vmPing") | ![vmPing-Neo](screenshots/vmPing-Neo-MainWindow.png "vmPing-Neo") |
+
+<sub>*vmPing-Neo shown with 6 example hosts (ICMP + TCP `:443` + simulated down link), live 40-sample latency sparklines, pulsing outage highlight, top Zoom/Theme menus, and the Grafana-style bottom status summary bar.*</sub>
+
 ## Highlights in vmPing-Neo
 
 - **Modernized UI & Built-In Themes (.NET 10):** Migrated from .NET Framework 4.7.2 to `.NET 10` (`net10.0-windows7.0`) with modern card styling, live latency sparklines on each tile, and 7 built-in themes: `System`, `Light`, `Dark`, `NocSlate`, `Nord`, `Emerald`, and `HighContrast` (plus custom theme support).
@@ -87,18 +95,18 @@ vmPing-Neo resolves its configuration file in the following order:
 
 You can inspect, edit, import, export, or reset the XML directly inside the app under **Options > Configuration**.
 
-## Screenshots (Upstream Reference)
+## Additional Screenshots (Upstream Reference)
 
-> Note: These screenshots are from the original upstream vmPing UI and do not yet reflect the newer vmPing-Neo themes, sparklines, bottom status bar, and pulsing alerts.
-
-##### Main Window
-![Main Window](screenshots/vmPing-MainWindow02.png "Main Window")
+<details>
+<summary>Classic Options & Popup Notification GIFs</summary>
 
 ##### Options
 ![Options Window](screenshots/vmPing-Options.gif)
 
 ##### Popup Notification
 ![Popup Notification](screenshots/vmPing-PopupNotification.gif)
+
+</details>
 
 ## Changelog
 
