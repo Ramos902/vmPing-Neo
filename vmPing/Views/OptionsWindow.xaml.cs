@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Media;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
@@ -21,24 +22,43 @@ namespace vmPing.Views
         // The themes listed in the theme drop-down, built-in themes first.
         // Changed in the Manage themes window and saved on OK.
         private ObservableCollection<ColorTheme> _themes;
+        private bool _isLoadingConfigXml;
+        private bool _isConfigXmlDirty;
+        private bool _isPopulatingOptions;
+
+        public bool ConfigurationReloaded { get; private set; }
 
         public OptionsWindow()
         {
             InitializeComponent();
             ThemeManager.RegisterWindow(this);
 
-            PopulateGeneralOptions();
-            PopulateStartupOptions();
-            PopulateNotificationOptions();
-            PopulateEmailAlertOptions();
-            PopulateAudioAlertOptions();
-            PopulateLogOutputOptions();
-            PopulateAdvancedOptions();
-            PopulateWindowOptions();
-            PopulateThemeOptions();
+            PopulateAllTabs();
 
             // Watch for changes only after the options are filled in.
             WatchStartupOptions();
+        }
+
+        private void PopulateAllTabs()
+        {
+            _isPopulatingOptions = true;
+            try
+            {
+                PopulateGeneralOptions();
+                PopulateStartupOptions();
+                PopulateNotificationOptions();
+                PopulateEmailAlertOptions();
+                PopulateAudioAlertOptions();
+                PopulateLogOutputOptions();
+                PopulateAdvancedOptions();
+                PopulateWindowOptions();
+                PopulateThemeOptions();
+                PopulateConfigurationTab();
+            }
+            finally
+            {
+                _isPopulatingOptions = false;
+            }
         }
 
         // Startup options only matter when vmPing starts, which needs them saved.
@@ -54,7 +74,10 @@ namespace vmPing.Views
 
         private void StartupOption_Changed(object sender, RoutedEventArgs e)
         {
-            SaveAsDefaults.IsChecked = true;
+            if (!_isPopulatingOptions)
+            {
+                SaveAsDefaults.IsChecked = true;
+            }
         }
 
         private bool? ShowError(string message, TabItem tabItem, Control control, bool isWarning = false)
@@ -289,6 +312,18 @@ namespace vmPing.Views
 
         private void OK_Click(object sender, RoutedEventArgs e)
         {
+            // If the user edited the raw XML directly, validate and apply that file.
+            if (_isConfigXmlDirty)
+            {
+                if (!ApplyRawConfigXml())
+                {
+                    return;
+                }
+
+                DialogResult = true;
+                return;
+            }
+
             // Check every tab before applying anything.
             if (!ValidateOptions())
             {
@@ -980,6 +1015,179 @@ namespace vmPing.Views
             {
                 UpdateByteCount();
             }
+        }
+
+        private void PopulateConfigurationTab()
+        {
+            ConfigFile.EnsureInitialized(showErrorDialog: false);
+            ConfigFilePathBox.Text = ConfigFile.FilePath;
+
+            string modeLabel = ConfigFile.IsPortableMode
+                ? "Mode: Portable (next to vmPing.exe)"
+                : @"Mode: AppData (%APPDATA%\vmPing)";
+            if (ConfigFile.HasEmbeddedSeed())
+            {
+                modeLabel += " | Embedded defaults available";
+            }
+            ConfigStorageSummary.Text = modeLabel;
+
+            _isLoadingConfigXml = true;
+            try
+            {
+                ConfigXmlEditor.Text = ConfigFile.ReadRawXml();
+                _isConfigXmlDirty = false;
+                ConfigEditorStatus.Text = "Loaded from disk. Edit the XML below and click Apply XML or OK to save.";
+            }
+            finally
+            {
+                _isLoadingConfigXml = false;
+            }
+        }
+
+        private void ConfigXmlEditor_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_isLoadingConfigXml)
+            {
+                return;
+            }
+
+            _isConfigXmlDirty = true;
+            ConfigEditorStatus.Text = "Unsaved XML changes. Click Apply XML or OK to validate and save.";
+        }
+
+        private bool ApplyRawConfigXml()
+        {
+            if (!ConfigFile.SaveRawXml(ConfigXmlEditor.Text, out string errorMessage))
+            {
+                ConfigEditorStatus.Text = errorMessage;
+                ShowError(errorMessage, ConfigurationTab, ConfigXmlEditor);
+                return false;
+            }
+
+            ConfigurationReloaded = true;
+            PopulateAllTabs();
+            ConfigEditorStatus.Text = "Configuration saved and applied.";
+            return true;
+        }
+
+        private void ApplyConfigXml_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyRawConfigXml();
+        }
+
+        private void ReloadConfigXml_Click(object sender, RoutedEventArgs e)
+        {
+            PopulateConfigurationTab();
+            ConfigEditorStatus.Text = "Reloaded configuration from disk.";
+        }
+
+        private void OpenConfigFolder_Click(object sender, RoutedEventArgs e)
+        {
+            ConfigFile.EnsureInitialized(showErrorDialog: false);
+            if (File.Exists(ConfigFile.FilePath))
+            {
+                Process.Start("explorer.exe", $"/select,\"{ConfigFile.FilePath}\"");
+                return;
+            }
+
+            string folder = Path.GetDirectoryName(ConfigFile.FilePath);
+            if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
+            {
+                Process.Start("explorer.exe", $"\"{folder}\"");
+            }
+            else
+            {
+                ShowError("The configuration folder does not exist.", ConfigurationTab, ConfigFilePathBox);
+            }
+        }
+
+        private void ImportConfigXml_Click(object sender, RoutedEventArgs e)
+        {
+            using (System.Windows.Forms.OpenFileDialog dialog = new System.Windows.Forms.OpenFileDialog())
+            {
+                dialog.Title = "Import configuration file";
+                dialog.RestoreDirectory = true;
+                dialog.Multiselect = false;
+                dialog.Filter = "XML files (*.xml)|*.xml|All files|*.*";
+                dialog.DefaultExt = ".xml";
+
+                if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                {
+                    return;
+                }
+
+                try
+                {
+                    string xmlText = File.ReadAllText(dialog.FileName, Encoding.UTF8);
+                    if (!ConfigFile.SaveRawXml(xmlText, out string errorMessage))
+                    {
+                        ConfigEditorStatus.Text = errorMessage;
+                        ShowError(errorMessage, ConfigurationTab, ConfigXmlEditor);
+                        return;
+                    }
+
+                    ConfigurationReloaded = true;
+                    PopulateAllTabs();
+                    ConfigEditorStatus.Text = $"Imported and applied \"{Path.GetFileName(dialog.FileName)}\".";
+                }
+                catch (Exception ex)
+                {
+                    ShowError($"Unable to import configuration file: {ex.Message}", ConfigurationTab, ConfigXmlEditor);
+                }
+            }
+        }
+
+        private void ExportConfigXml_Click(object sender, RoutedEventArgs e)
+        {
+            using (System.Windows.Forms.SaveFileDialog dialog = new System.Windows.Forms.SaveFileDialog())
+            {
+                dialog.Title = "Export configuration file";
+                dialog.RestoreDirectory = true;
+                dialog.FileName = "vmPing.xml";
+                dialog.Filter = "XML files (*.xml)|*.xml|All files|*.*";
+                dialog.DefaultExt = ".xml";
+
+                if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                {
+                    return;
+                }
+
+                try
+                {
+                    string content = _isConfigXmlDirty ? ConfigXmlEditor.Text : ConfigFile.ReadRawXml();
+                    File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
+                    ConfigEditorStatus.Text = $"Exported configuration to \"{Path.GetFileName(dialog.FileName)}\".";
+                }
+                catch (Exception ex)
+                {
+                    ShowError($"Unable to export configuration file: {ex.Message}", ConfigurationTab, ConfigXmlEditor);
+                }
+            }
+        }
+
+        private void RestoreConfigDefaults_Click(object sender, RoutedEventArgs e)
+        {
+            string message = ConfigFile.HasEmbeddedSeed()
+                ? "Restore the configuration file from the embedded defaults? Your current aliases, favorites, and settings in this file will be replaced."
+                : "Reset the configuration file to clean factory defaults? Your current aliases, favorites, and settings in this file will be replaced.";
+
+            DialogWindow warning = DialogWindow.WarningWindow(message, "Restore");
+            warning.Owner = this;
+            if (warning.ShowDialog() != true)
+            {
+                return;
+            }
+
+            if (!ConfigFile.RestoreDefaults(out string errorMessage))
+            {
+                ConfigEditorStatus.Text = errorMessage;
+                ShowError($"Unable to restore defaults: {errorMessage}", ConfigurationTab, ConfigXmlEditor);
+                return;
+            }
+
+            ConfigurationReloaded = true;
+            PopulateAllTabs();
+            ConfigEditorStatus.Text = "Default configuration restored and applied.";
         }
 
         private void Window_SourceInitialized(object sender, EventArgs e)

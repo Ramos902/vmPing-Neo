@@ -31,4 +31,8 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup Condition="Exists('Configuration\vmPing.seed.xml')">
+    <EmbeddedResource Include="Configuration\vmPing.seed.xml" LogicalName="vmPing.Configuration.vmPing.seed.xml" />
+  </ItemGroup>
+
 </Project>

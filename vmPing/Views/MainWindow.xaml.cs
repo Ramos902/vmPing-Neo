@@ -54,9 +54,10 @@ namespace vmPing.Views
         private void InitializeApplication()
         {
             InitializeCommandBindings();
+            ConfigFile.EnsureInitialized(showErrorDialog: false);
+            ConfigFile.Load();
             LoadFavorites();
             LoadAliases();
-            ConfigFile.Load();
             ThemeManager.SetMode(ApplicationOptions.Theme);
             ApplyStartupWindowPlacement();
             RefreshTrayIcon();
@@ -618,8 +619,14 @@ namespace vmPing.Views
             {
                 Owner = this
             };
-            if (optionsWnd.ShowDialog() == true)
+            bool? result = optionsWnd.ShowDialog();
+            if (result == true || optionsWnd.ConfigurationReloaded)
             {
+                if (optionsWnd.ConfigurationReloaded)
+                {
+                    LoadFavorites();
+                    LoadAliases();
+                }
                 RefreshGuiState();
                 RefreshProbeColors();
                 RefreshTrayIcon();

@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Options"
         UseLayoutRounding="True"
-        Height="540"
-        Width="580"
+        Height="560"
+        Width="640"
         MinHeight="500"
-        MinWidth="580"
+        MinWidth="620"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Background="{DynamicResource Theme.Window.Background}"
@@ -1032,6 +1032,108 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- Tab: Configuration -->
+            <TabItem Header="Configuration" Name="ConfigurationTab">
+                <Grid Margin="20,0,20,15">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left"
+                                   Text="Configuration file"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Configuration file">
+                            <TextBlock>
+                                vmPing automatically creates and saves its configuration file in %APPDATA%\vmPing\vmPing.xml (or next to vmPing.exe in portable mode).
+                                <LineBreak/>
+                                <LineBreak/>
+                                Edit the XML directly below, import or export backups, or restore the default configuration at any time.
+                            </TextBlock>
+                        </Label>
+                    </DockPanel>
+
+                    <!-- Storage location -->
+                    <StackPanel Grid.Row="1" Margin="0,4,0,10">
+                        <TextBlock Name="ConfigStorageSummary"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   Margin="0,0,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Name="ConfigFilePathBox"
+                                     IsReadOnly="True"
+                                     FontSize="12"/>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource ButtonStyle}"
+                                    Click="OpenConfigFolder_Click"
+                                    Padding="12,5"
+                                    Margin="8,0,0,0"
+                                    Content="Open folder"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Actions -->
+                    <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Name="ApplyConfigXmlButton"
+                                Click="ApplyConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Apply XML"/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="ReloadConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Reload"/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="ImportConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Import..."/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="ExportConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Export..."/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="RestoreConfigDefaults_Click"
+                                Padding="12,5"
+                                Margin="0,0,0,4"
+                                Content="Restore defaults"/>
+                    </WrapPanel>
+
+                    <!-- Raw XML Editor -->
+                    <TextBox Grid.Row="3"
+                             Name="ConfigXmlEditor"
+                             FontFamily="Consolas"
+                             FontSize="12"
+                             AcceptsReturn="True"
+                             AcceptsTab="True"
+                             TextWrapping="NoWrap"
+                             VerticalContentAlignment="Top"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             TextChanged="ConfigXmlEditor_TextChanged"/>
+
+                    <!-- Status feedback -->
+                    <TextBlock Grid.Row="4"
+                               Name="ConfigEditorStatus"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Theme.Text.Secondary}"
+                               Margin="0,8,0,0"/>
+                </Grid>
+            </TabItem>
+
         </TabControl>
 
 
@@ -1041,6 +1143,7 @@
                 <CheckBox DockPanel.Dock="Top"
                           Name="SaveAsDefaults"
                           Content="Keep these settings next time vmPing starts"
+                          IsChecked="True"
                           FontSize="13"
                           HorizontalAlignment="Right"/>
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,9,0,0" HorizontalAlignment="Right">

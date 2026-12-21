@@ -90,6 +90,71 @@ namespace vmPing.Configuration
             PingOptions = new PingOptions(TTL, DontFragment);
         }
 
+        public static void ResetToDefaults()
+        {
+            PingInterval = Constants.DefaultInterval;
+            PingTimeout = Constants.DefaultTimeout;
+            AlertThreshold = 2;
+            LatencyDetectionMode = LatencyMode.Off;
+            HighLatencyMilliseconds = 50;
+            HighLatencyAlertTriggerCount = 2;
+            TTL = Constants.DefaultTTL;
+            DontFragment = false;
+            UseCustomPacketData = false;
+            PacketSize = Constants.DefaultPacketSize;
+            CustomPacketData = string.Empty;
+
+            PopupOption = PopupNotificationOption.Always;
+            IsAutoDismissEnabled = false;
+            AutoDismissMilliseconds = 7000;
+
+            IsEmailAlertEnabled = false;
+            IsEmailSslEnabled = false;
+            EmailServer = null;
+            EmailUser = null;
+            EmailPassword = null;
+            EmailPort = "25";
+            EmailRecipient = null;
+            EmailFromAddress = null;
+
+            IsAudioUpAlertEnabled = false;
+            IsAudioDownAlertEnabled = false;
+            AudioUpFilePath = null;
+            AudioDownFilePath = null;
+
+            LogFolder = null;
+            IsLogOutputEnabled = false;
+            IsLogStatusChangesEnabled = false;
+
+            InitialStartMode = StartMode.Blank;
+            InitialProbeCount = 2;
+            InitialColumnCount = 2;
+            InitialFavorite = null;
+            IsStartMinimizedEnabled = false;
+            WindowSizeOption = WindowStartupOption.Fixed;
+            WindowWidth = 800;
+            WindowHeight = 400;
+            IsWindowMaximized = false;
+            WindowPositionOption = WindowStartupOption.Default;
+            WindowLeft = 100;
+            WindowTop = 100;
+
+            IsAlwaysOnTopEnabled = false;
+            IsMinimizeToTrayEnabled = false;
+            IsExitToTrayEnabled = false;
+            IsAlwaysShowTrayIconEnabled = false;
+
+            Theme = ThemeMode.System;
+            CustomThemeName = string.Empty;
+            CustomThemes = new List<ColorTheme>();
+            IsProbeSpacingEnabled = true;
+            IsModernCardStyleEnabled = true;
+            IsChartVisible = true;
+            IsCompactModeEnabled = false;
+
+            UpdatePingOptions();
+        }
+
         // The custom theme with this name, or null. Case doesn't matter.
         public static ColorTheme FindCustomTheme(string name)
         {

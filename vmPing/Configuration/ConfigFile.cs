@@ -2,25 +2,38 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows;
+using System.Reflection;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using vmPing.Properties;
-using vmPing.Views;
+using vmPing.Services;
 
 namespace vmPing.Configuration
 {
     internal static class ConfigFile
     {
-        public static string FilePath = Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\vmPing\vmPing.xml");
+        public const string EmbeddedSeedResourceName = "vmPing.Configuration.vmPing.seed.xml";
+        public static readonly string DefaultFilePath = Environment.ExpandEnvironmentVariables(@"%APPDATA%\vmPing\vmPing.xml");
+        public static readonly string LegacyFilePath = Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\vmPing\vmPing.xml");
+        public static readonly string PortableFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vmPing.xml");
+
+        public static string FilePath = DefaultFilePath;
+
+        public static bool IsPortableMode =>
+            string.Equals(FilePath, PortableFilePath, StringComparison.OrdinalIgnoreCase);
 
         static ConfigFile()
         {
             // If a configuration file exists in the current directory, use it (portable mode).
-            // Otherwise, the default location is used (%LocalAppData%\vmPing).
-            if (File.Exists(AppDomain.CurrentDomain.BaseDirectory + "vmPing.xml"))
+            // Otherwise, the default location is used (%APPDATA%\vmPing\vmPing.xml).
+            if (File.Exists(PortableFilePath))
             {
-                FilePath = AppDomain.CurrentDomain.BaseDirectory + "vmPing.xml";
+                FilePath = PortableFilePath;
+            }
+            else
+            {
+                FilePath = DefaultFilePath;
             }
         }
 
@@ -29,70 +42,173 @@ namespace vmPing.Configuration
             return File.Exists(FilePath);
         }
 
-        public static bool IsReady()
+        public static bool HasEmbeddedSeed()
+        {
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedSeedResourceName))
+            {
+                return stream != null;
+            }
+        }
+
+        public static bool EnsureInitialized(bool showErrorDialog = true)
         {
             if (Exists())
             {
                 return true;
             }
 
-            // No configuration found.
-            // Prompt the user to create a new configuration file.
-            NewConfigurationWindow newConfigWindow = new NewConfigurationWindow();
+            try
+            {
+                EnsureDirectoryExists();
 
-            // Find the best owner for the new window.
-            // Checks: Owned windows of MainWindow, plus owned windows of any child windows.
-            WindowCollection mainOwnedWindows = Application.Current.MainWindow.OwnedWindows;
-            if (mainOwnedWindows.Count > 0)
-            {
-                newConfigWindow.Owner = mainOwnedWindows[0].OwnedWindows.Count > 0
-                    ? mainOwnedWindows[0].OwnedWindows[0]
-                    : mainOwnedWindows[0];
-            }
-            else
-            {
-                newConfigWindow.Owner = Application.Current.MainWindow;
-            }
+                // Migrate legacy configuration from %LOCALAPPDATA%\vmPing if present.
+                if (!IsPortableMode && File.Exists(LegacyFilePath))
+                {
+                    string legacyXml = File.ReadAllText(LegacyFilePath, Encoding.UTF8);
+                    WriteSafely(path => File.WriteAllText(path, legacyXml, new UTF8Encoding(false)));
+                    return true;
+                }
 
-            // Display the new configuration window.
-            // FilePath is updated if the user chooses portable mode.
-            if (newConfigWindow.ShowDialog() == false)
+                WriteDefaultDocument();
+                return true;
+            }
+            catch (Exception ex)
             {
-                // User cancelled.
+                if (showErrorDialog)
+                {
+                    Util.ShowError($"{Strings.Error_CreateConfig} {ex.Message}");
+                }
+                return false;
+            }
+        }
+
+        public static bool IsReady()
+        {
+            return EnsureInitialized(showErrorDialog: true);
+        }
+
+        public static string ReadRawXml()
+        {
+            EnsureInitialized(showErrorDialog: false);
+            return Exists()
+                ? File.ReadAllText(FilePath, Encoding.UTF8)
+                : string.Empty;
+        }
+
+        public static bool TryValidateXml(string xmlText, out XDocument document, out string errorMessage)
+        {
+            document = null;
+            errorMessage = null;
+
+            if (string.IsNullOrWhiteSpace(xmlText))
+            {
+                errorMessage = "The configuration XML cannot be empty.";
                 return false;
             }
 
-            // Create the directory if it doesn't exist.
-            if (!Directory.Exists(Path.GetDirectoryName(FilePath)))
-            {
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                }
-                catch (Exception ex)
-                {
-                    Util.ShowError($"{Strings.Error_CreateDirectory} {ex.Message}");
-                    return false;
-                }
-            }
-
-            // Create a minimal XML configuration file.
             try
             {
-                XDocument xd = new XDocument(
-                    new XElement("vmping",
-                        new XElement("aliases"),
-                        new XElement("favorites"),
-                        new XElement("configuration"),
-                        new XElement("themes")));
-                WriteSafely(xd.Save);
+                document = XDocument.Parse(xmlText);
+                if (document.Root == null || !string.Equals(document.Root.Name.LocalName, "vmping", StringComparison.Ordinal))
+                {
+                    errorMessage = "Invalid configuration XML: the root element must be <vmping>.";
+                    document = null;
+                    return false;
+                }
 
                 return true;
             }
             catch (Exception ex)
             {
-                Util.ShowError($"{Strings.Error_CreateConfig} {ex.Message}");
+                errorMessage = $"Invalid XML syntax: {ex.Message}";
                 return false;
+            }
+        }
+
+        public static bool SaveRawXml(string xmlText, out string errorMessage)
+        {
+            if (!TryValidateXml(xmlText, out _, out errorMessage))
+            {
+                return false;
+            }
+
+            try
+            {
+                EnsureDirectoryExists();
+                WriteSafely(path => File.WriteAllText(path, xmlText, new UTF8Encoding(false)));
+                Load();
+                ThemeManager.SetMode(ApplicationOptions.Theme);
+                errorMessage = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+                return false;
+            }
+        }
+
+        public static bool RestoreDefaults(out string errorMessage)
+        {
+            try
+            {
+                EnsureDirectoryExists();
+                ApplicationOptions.ResetToDefaults();
+                WriteDefaultDocument();
+                Load();
+                ThemeManager.SetMode(ApplicationOptions.Theme);
+                errorMessage = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+                return false;
+            }
+        }
+
+        private static void EnsureDirectoryExists()
+        {
+            string directory = Path.GetDirectoryName(FilePath);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+        }
+
+        private static void WriteDefaultDocument()
+        {
+            if (TryReadEmbeddedSeed(out string seedXml) && TryValidateXml(seedXml, out _, out _))
+            {
+                WriteSafely(path => File.WriteAllText(path, seedXml, new UTF8Encoding(false)));
+                return;
+            }
+
+            XDocument xd = new XDocument(
+                new XDeclaration("1.0", "utf-8", null),
+                new XElement("vmping",
+                    new XElement("aliases"),
+                    new XElement("favorites"),
+                    GenerateConfigurationNode(),
+                    new XElement("themes")));
+            WriteSafely(xd.Save);
+        }
+
+        private static bool TryReadEmbeddedSeed(out string seedXml)
+        {
+            seedXml = null;
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedSeedResourceName))
+            {
+                if (stream == null)
+                {
+                    return false;
+                }
+
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    seedXml = reader.ReadToEnd();
+                    return !string.IsNullOrWhiteSpace(seedXml);
+                }
             }
         }
 
@@ -345,13 +461,15 @@ namespace vmPing.Configuration
 
         public static void Load()
         {
-            if (!Exists())
+            if (!EnsureInitialized(showErrorDialog: false) || !Exists())
             {
                 return;
             }
 
             try
             {
+                ApplicationOptions.ResetToDefaults();
+
                 XmlDocument xd = new XmlDocument();
                 xd.Load(FilePath);
 
