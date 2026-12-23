@@ -557,12 +557,38 @@ namespace vmPing.Views
                 Resources["Category.SectionGap"] = Math.Round((isUltraDense ? 4.0 : (isDense ? 6.0 : 8.0)) * Math.Clamp(zoom, 0.85, 1.4));
             }
 
-            // Scale Grafana-style bottom status bar typography harmoniously with zoom.
+            // Scale Grafana-style bottom status bar harmoniously with zoom while keeping a strictly fixed single-row height.
             double barZoom = Math.Clamp(zoom, 0.85, 1.45);
+            double effectiveBarWidth = availableWidth / barZoom;
+            bool hasPager = IsPagedMode && _totalPages > 1;
+            double pagerExtra = hasPager ? 160.0 : 0.0;
+
+            Resources["StatusBar.Height"] = Math.Round(38.0 * barZoom);
+            Resources["StatusBar.ChipHeight"] = Math.Round(26.0 * barZoom);
             Resources["StatusBar.LabelFontSize"] = Math.Round(10.5 * barZoom * 2.0) / 2.0;
             Resources["StatusBar.ValueFontSize"] = Math.Round(12.0 * barZoom * 2.0) / 2.0;
             Resources["StatusBar.ClockFontSize"] = Math.Round(12.5 * barZoom * 2.0) / 2.0;
             Resources["StatusBar.DotSize"] = Math.Clamp(Math.Round(7.0 * barZoom, 1), 6.0, 11.0);
+            Resources["StatusBar.PageCounterMaxWidth"] = Math.Round((effectiveBarWidth >= 1120.0 ? 180.0 : 135.0) * barZoom);
+
+            Resources["StatusBar.LastEventVisibility"] = effectiveBarWidth >= (980.0 + pagerExtra)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            Resources["StatusBar.PageDotsVisibility"] = effectiveBarWidth >= 1040.0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            Resources["StatusBar.DateVisibility"] = effectiveBarWidth >= (820.0 + pagerExtra * 0.6)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            Resources["StatusBar.LossChipVisibility"] = effectiveBarWidth >= (740.0 + pagerExtra * 0.6)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            Resources["StatusBar.HealthBarTrackVisibility"] = effectiveBarWidth >= (660.0 + pagerExtra * 0.6)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            Resources["StatusBar.LatencyChipVisibility"] = effectiveBarWidth >= (580.0 + pagerExtra * 0.6)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
         private void ToggleFullScreen_Click(object sender, RoutedEventArgs e)
@@ -1481,9 +1507,11 @@ namespace vmPing.Views
             }
 
             string activeCategoryLabel = GetPageCategoryLabel(_currentPageIndex);
-            StatusBarPageCounterText.Text = ApplicationOptions.IsOneCategoryPerPageEnabled && !string.IsNullOrEmpty(activeCategoryLabel)
+            string fullCounterText = ApplicationOptions.IsOneCategoryPerPageEnabled && !string.IsNullOrEmpty(activeCategoryLabel)
                 ? $"{_currentPageIndex + 1}/{_totalPages} · {activeCategoryLabel}"
                 : $"{_currentPageIndex + 1}/{_totalPages}";
+            StatusBarPageCounterText.Text = fullCounterText;
+            StatusBarPageCounterText.ToolTip = $"Página {fullCounterText}";
 
             Brush accentBrush = (Brush)FindResource("Theme.Accent");
             Brush downBrush = (Brush)FindResource("Theme.Status.Accent.Down");

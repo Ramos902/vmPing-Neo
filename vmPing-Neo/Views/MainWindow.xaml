@@ -67,20 +67,30 @@
         <System:Double x:Key="Category.SectionGap">20</System:Double>
         <Visibility x:Key="Probe.ModernChromeVisibility">Visible</Visibility>
 
-        <!-- Grafana-style bottom status bar responsive typography -->
+        <!-- Grafana-style bottom status bar fixed-height & responsive resources -->
+        <System:Double x:Key="StatusBar.Height">38</System:Double>
+        <System:Double x:Key="StatusBar.ChipHeight">26</System:Double>
         <System:Double x:Key="StatusBar.LabelFontSize">10.5</System:Double>
         <System:Double x:Key="StatusBar.ValueFontSize">12</System:Double>
         <System:Double x:Key="StatusBar.ClockFontSize">12.5</System:Double>
         <System:Double x:Key="StatusBar.DotSize">7</System:Double>
+        <System:Double x:Key="StatusBar.PageCounterMaxWidth">155</System:Double>
+        <Visibility x:Key="StatusBar.HealthBarTrackVisibility">Visible</Visibility>
+        <Visibility x:Key="StatusBar.LatencyChipVisibility">Visible</Visibility>
+        <Visibility x:Key="StatusBar.LossChipVisibility">Visible</Visibility>
+        <Visibility x:Key="StatusBar.LastEventVisibility">Visible</Visibility>
+        <Visibility x:Key="StatusBar.PageDotsVisibility">Visible</Visibility>
+        <Visibility x:Key="StatusBar.DateVisibility">Visible</Visibility>
 
         <!-- Compact Grafana-style KPI chip border -->
         <Style x:Key="NocStatChipStyle" TargetType="{x:Type Border}">
+            <Setter Property="Height" Value="{DynamicResource StatusBar.ChipHeight}"/>
             <Setter Property="Background" Value="{DynamicResource Theme.Card.Background}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Theme.Card.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="5"/>
-            <Setter Property="Padding" Value="8,3"/>
-            <Setter Property="Margin" Value="0,2,6,2"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
@@ -1702,14 +1712,18 @@
             </ItemsControl>
         </Grid>
 
-        <!-- Grafana-style NOC Bottom Status Summary Bar (optimized for 9:16 vertical displays and Full Screen) -->
+        <!-- Grafana-style NOC Bottom Status Summary Bar (fixed single-row height to prevent vertical layout jitter) -->
         <Border x:Name="NocStatusBar"
                 Grid.Row="2"
+                Height="{DynamicResource StatusBar.Height}"
+                MinHeight="{DynamicResource StatusBar.Height}"
+                MaxHeight="{DynamicResource StatusBar.Height}"
+                ClipToBounds="True"
                 Background="{DynamicResource Theme.Panel.Background}"
                 BorderBrush="{DynamicResource Theme.Panel.Border}"
                 BorderThickness="0,1,0,0"
-                Padding="8,4">
-            <DockPanel LastChildFill="True">
+                Padding="8,0">
+            <DockPanel LastChildFill="True" VerticalAlignment="Center">
 
                 <!-- Right zone: Pagination controls, Silence alarm pill, and live NOC clock -->
                 <StackPanel DockPanel.Dock="Right"
@@ -1721,12 +1735,12 @@
                     <Border x:Name="StatusBarPaginationChip"
                             Style="{StaticResource NocStatChipStyle}"
                             Visibility="Collapsed"
-                            Padding="4,2"
-                            Margin="0,2,6,2">
+                            Padding="4,0"
+                            Margin="0,0,6,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource NocBarChipButtonStyle}"
                                     Content="◀"
-                                    Padding="5,1"
+                                    Padding="5,0"
                                     BorderThickness="0"
                                     Background="Transparent"
                                     FontSize="{DynamicResource StatusBar.LabelFontSize}"
@@ -1735,6 +1749,7 @@
                             <StackPanel x:Name="StatusBarPageDotsPanel"
                                         Orientation="Horizontal"
                                         VerticalAlignment="Center"
+                                        Visibility="{DynamicResource StatusBar.PageDotsVisibility}"
                                         Margin="3,0"/>
                             <TextBlock x:Name="StatusBarPageCounterText"
                                        Text="1/1"
@@ -1742,11 +1757,13 @@
                                        FontWeight="Bold"
                                        FontSize="{DynamicResource StatusBar.LabelFontSize}"
                                        Foreground="{DynamicResource Theme.Text}"
+                                       MaxWidth="{DynamicResource StatusBar.PageCounterMaxWidth}"
+                                       TextTrimming="CharacterEllipsis"
                                        Margin="4,0,3,0"
                                        VerticalAlignment="Center"/>
                             <Button Style="{StaticResource NocBarChipButtonStyle}"
                                     Content="▶"
-                                    Padding="5,1"
+                                    Padding="5,0"
                                     BorderThickness="0"
                                     Background="Transparent"
                                     FontSize="{DynamicResource StatusBar.LabelFontSize}"
@@ -1760,7 +1777,7 @@
                             <Button x:Name="StatusBarRotateToggleButton"
                                     Style="{StaticResource NocBarChipButtonStyle}"
                                     Content="❚❚"
-                                    Padding="5,1"
+                                    Padding="5,0"
                                     BorderThickness="0"
                                     Background="Transparent"
                                     FontSize="{DynamicResource StatusBar.LabelFontSize}"
@@ -1772,8 +1789,10 @@
                     <!-- Quick silence alarm pill (shown only when intermittent alarm is active) -->
                     <Button x:Name="StatusBarSilenceButton"
                             Style="{StaticResource NocBarChipButtonStyle}"
+                            Height="{DynamicResource StatusBar.ChipHeight}"
+                            Padding="7,0"
                             Visibility="Collapsed"
-                            Margin="0,2,6,2"
+                            Margin="0,0,6,0"
                             Click="SilenceAlarm_Click"
                             ToolTip="Silenciar ou retomar o alarme intermitente desta queda (Ctrl+M)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1792,7 +1811,7 @@
                     </Button>
 
                     <!-- Live NOC Clock -->
-                    <Border Style="{StaticResource NocStatChipStyle}" Margin="0,2,0,2">
+                    <Border Style="{StaticResource NocStatChipStyle}" Margin="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="StatusBarClockText"
                                        Text="00:00:00"
@@ -1807,227 +1826,260 @@
                                        FontFamily="Segoe UI"
                                        FontSize="{DynamicResource StatusBar.LabelFontSize}"
                                        Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       Visibility="{DynamicResource StatusBar.DateVisibility}"
                                        VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- Left/Center zone: Grafana-style KPI Stat Panels (wraps cleanly on 9:16 portrait screens) -->
-                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Left/Center single-row zone: KPI chips + flexible trimmed Last Event button -->
+                <Grid VerticalAlignment="Center" ClipToBounds="True">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*" MinWidth="0"/>
+                    </Grid.ColumnDefinitions>
 
-                    <!-- Availability / Health Gauge -->
-                    <Border x:Name="StatusBarHealthChip" Style="{StaticResource NocStatChipStyle}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse x:Name="StatusBarHealthDot"
-                                     Width="{DynamicResource StatusBar.DotSize}"
-                                     Height="{DynamicResource StatusBar.DotSize}"
-                                     Margin="0,0,6,0"
-                                     Fill="{DynamicResource Theme.Status.Accent.Up}"/>
-                            <TextBlock x:Name="StatusBarHealthPercentText"
-                                       Text="100%"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Status.Accent.Up}"
-                                       VerticalAlignment="Center"/>
-                            <Border x:Name="StatusBarHealthBarTrack"
-                                    Width="42"
-                                    Height="6"
-                                    Margin="7,0,7,0"
-                                    CornerRadius="3"
-                                    VerticalAlignment="Center"
-                                    Background="{DynamicResource Theme.Card.Sparkline.Background}"
-                                    BorderBrush="{DynamicResource Theme.Card.Border}"
-                                    BorderThickness="0.5">
-                                <Border x:Name="StatusBarHealthBarFill"
-                                        HorizontalAlignment="Left"
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+
+                        <!-- Availability / Health Gauge -->
+                        <Border x:Name="StatusBarHealthChip" Style="{StaticResource NocStatChipStyle}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="StatusBarHealthDot"
+                                         Width="{DynamicResource StatusBar.DotSize}"
+                                         Height="{DynamicResource StatusBar.DotSize}"
+                                         Margin="0,0,6,0"
+                                         Fill="{DynamicResource Theme.Status.Accent.Up}"/>
+                                <TextBlock x:Name="StatusBarHealthPercentText"
+                                           Text="100%"
+                                           MinWidth="38"
+                                           TextAlignment="Right"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Status.Accent.Up}"
+                                           VerticalAlignment="Center"/>
+                                <Border x:Name="StatusBarHealthBarTrack"
                                         Width="42"
+                                        Height="6"
+                                        Margin="7,0,7,0"
                                         CornerRadius="3"
-                                        Background="{DynamicResource Theme.Status.Accent.Up}"/>
-                            </Border>
-                            <TextBlock x:Name="StatusBarHealthRatioText"
-                                       Text="0/0"
-                                       FontFamily="Consolas"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                                        VerticalAlignment="Center"
+                                        Visibility="{DynamicResource StatusBar.HealthBarTrackVisibility}"
+                                        Background="{DynamicResource Theme.Card.Sparkline.Background}"
+                                        BorderBrush="{DynamicResource Theme.Card.Border}"
+                                        BorderThickness="0.5">
+                                    <Border x:Name="StatusBarHealthBarFill"
+                                            HorizontalAlignment="Left"
+                                            Width="42"
+                                            CornerRadius="3"
+                                            Background="{DynamicResource Theme.Status.Accent.Up}"/>
+                                </Border>
+                                <TextBlock x:Name="StatusBarHealthRatioText"
+                                           Text="0/0"
+                                           Margin="4,0,0,0"
+                                           FontFamily="Consolas"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- UP Count -->
-                    <Border Style="{StaticResource NocStatChipStyle}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
-                                     Height="{DynamicResource StatusBar.DotSize}"
-                                     Margin="0,0,5,0"
-                                     Fill="{DynamicResource Theme.Status.Accent.Up}"/>
-                            <TextBlock x:Name="StatusBarUpCountText"
-                                       Text="0"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Status.Accent.Up}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock Text=" UP"
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                        <!-- UP Count -->
+                        <Border Style="{StaticResource NocStatChipStyle}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                         Height="{DynamicResource StatusBar.DotSize}"
+                                         Margin="0,0,5,0"
+                                         Fill="{DynamicResource Theme.Status.Accent.Up}"/>
+                                <TextBlock x:Name="StatusBarUpCountText"
+                                           Text="0"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Status.Accent.Up}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text=" UP"
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- DOWN Count -->
-                    <Border x:Name="StatusBarDownChip" Style="{StaticResource NocStatChipStyle}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
-                                     Height="{DynamicResource StatusBar.DotSize}"
-                                     Margin="0,0,5,0"
-                                     Fill="{DynamicResource Theme.Status.Accent.Down}"/>
-                            <TextBlock x:Name="StatusBarDownCountText"
-                                       Text="0"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StatusBarDownLabelText"
-                                       Text=" DOWN"
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                        <!-- DOWN Count -->
+                        <Border x:Name="StatusBarDownChip" Style="{StaticResource NocStatChipStyle}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                         Height="{DynamicResource StatusBar.DotSize}"
+                                         Margin="0,0,5,0"
+                                         Fill="{DynamicResource Theme.Status.Accent.Down}"/>
+                                <TextBlock x:Name="StatusBarDownCountText"
+                                           Text="0"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusBarDownLabelText"
+                                           Text=" DOWN"
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- WARN / High Latency Count (shown only when > 0) -->
-                    <Border x:Name="StatusBarWarnChip"
-                            Style="{StaticResource NocStatChipStyle}"
-                            Background="{DynamicResource Theme.Status.Badge.Indeterminate.Background}"
-                            BorderBrush="{DynamicResource Theme.Status.Accent.Indeterminate}"
-                            Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
-                                     Height="{DynamicResource StatusBar.DotSize}"
-                                     Margin="0,0,5,0"
-                                     Fill="{DynamicResource Theme.Status.Accent.Indeterminate}"/>
-                            <TextBlock x:Name="StatusBarWarnCountText"
-                                       Text="0"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Status.Accent.Indeterminate}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock Text=" WARN"
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Status.Accent.Indeterminate}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                        <!-- WARN / High Latency Count (shown only when > 0) -->
+                        <Border x:Name="StatusBarWarnChip"
+                                Style="{StaticResource NocStatChipStyle}"
+                                Background="{DynamicResource Theme.Status.Badge.Indeterminate.Background}"
+                                BorderBrush="{DynamicResource Theme.Status.Accent.Indeterminate}"
+                                Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                         Height="{DynamicResource StatusBar.DotSize}"
+                                         Margin="0,0,5,0"
+                                         Fill="{DynamicResource Theme.Status.Accent.Indeterminate}"/>
+                                <TextBlock x:Name="StatusBarWarnCountText"
+                                           Text="0"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Status.Accent.Indeterminate}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text=" WARN"
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Status.Accent.Indeterminate}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- IDLE Count (shown only when > 0) -->
-                    <Border x:Name="StatusBarIdleChip"
-                            Style="{StaticResource NocStatChipStyle}"
-                            Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="{DynamicResource StatusBar.DotSize}"
-                                     Height="{DynamicResource StatusBar.DotSize}"
-                                     Margin="0,0,5,0"
-                                     Fill="{DynamicResource Theme.Status.Accent.Inactive}"/>
-                            <TextBlock x:Name="StatusBarIdleCountText"
-                                       Text="0"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock Text=" IDLE"
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                        <!-- IDLE Count (shown only when > 0) -->
+                        <Border x:Name="StatusBarIdleChip"
+                                Style="{StaticResource NocStatChipStyle}"
+                                Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="{DynamicResource StatusBar.DotSize}"
+                                         Height="{DynamicResource StatusBar.DotSize}"
+                                         Margin="0,0,5,0"
+                                         Fill="{DynamicResource Theme.Status.Accent.Inactive}"/>
+                                <TextBlock x:Name="StatusBarIdleCountText"
+                                           Text="0"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text=" IDLE"
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- Average & Peak Latency -->
-                    <Border Style="{StaticResource NocStatChipStyle}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="AVG "
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StatusBarAvgLatencyText"
-                                       Text="--"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Text}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock Text="  MAX "
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StatusBarMaxLatencyText"
-                                       Text="--"
-                                       FontFamily="Consolas"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                        <!-- Average & Peak Latency -->
+                        <Border x:Name="StatusBarLatencyChip"
+                                Style="{StaticResource NocStatChipStyle}"
+                                Visibility="{DynamicResource StatusBar.LatencyChipVisibility}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="AVG "
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusBarAvgLatencyText"
+                                           Text="--"
+                                           MinWidth="38"
+                                           TextAlignment="Right"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Text}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="  MAX "
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusBarMaxLatencyText"
+                                           Text="--"
+                                           MinWidth="42"
+                                           TextAlignment="Right"
+                                           FontFamily="Consolas"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- Aggregate Packet Loss -->
-                    <Border x:Name="StatusBarLossChip" Style="{StaticResource NocStatChipStyle}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="LOSS "
-                                       FontFamily="Segoe UI"
-                                       FontWeight="SemiBold"
-                                       FontSize="{DynamicResource StatusBar.LabelFontSize}"
-                                       Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StatusBarLossText"
-                                       Text="0.0%"
-                                       FontFamily="Consolas"
-                                       FontWeight="Bold"
-                                       FontSize="{DynamicResource StatusBar.ValueFontSize}"
-                                       Foreground="{DynamicResource Theme.Text}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                        <!-- Aggregate Packet Loss -->
+                        <Border x:Name="StatusBarLossChip"
+                                Style="{StaticResource NocStatChipStyle}"
+                                Visibility="{DynamicResource StatusBar.LossChipVisibility}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="LOSS "
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusBarLossText"
+                                           Text="0.0%"
+                                           MinWidth="36"
+                                           TextAlignment="Right"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Text}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
-                    <!-- Latest Status Event (clickable to open Status History F12) -->
+                    <!-- Latest Status Event (trims gracefully in remaining horizontal space; never wraps) -->
                     <Button x:Name="StatusBarLastEventButton"
+                            Grid.Column="1"
                             Style="{StaticResource NocBarChipButtonStyle}"
-                            Margin="0,2,6,2"
-                            Padding="8,3"
+                            Height="{DynamicResource StatusBar.ChipHeight}"
+                            HorizontalAlignment="Left"
+                            MaxWidth="280"
+                            Margin="0"
+                            Padding="8,0"
+                            Visibility="{DynamicResource StatusBar.LastEventVisibility}"
                             Click="StatusBarLastEvent_Click"
                             ToolTip="Clique para abrir o Historico de Status (F12)">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
                             <Ellipse x:Name="StatusBarLastEventDot"
+                                     Grid.Column="0"
                                      Width="{DynamicResource StatusBar.DotSize}"
                                      Height="{DynamicResource StatusBar.DotSize}"
                                      Margin="0,0,6,0"
+                                     VerticalAlignment="Center"
                                      Fill="{DynamicResource Theme.Status.Accent.Inactive}"/>
                             <TextBlock x:Name="StatusBarLastEventText"
+                                       Grid.Column="1"
                                        Text="Sem alertas"
                                        FontFamily="Segoe UI"
                                        FontSize="{DynamicResource StatusBar.LabelFontSize}"
                                        Foreground="{DynamicResource Theme.Text.Secondary}"
-                                       MaxWidth="280"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"/>
-                        </StackPanel>
+                        </Grid>
                     </Button>
-                </WrapPanel>
+                </Grid>
             </DockPanel>
         </Border>
     </Grid>
