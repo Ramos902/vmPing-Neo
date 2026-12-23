@@ -1,0 +1,1346 @@
+﻿<Window x:Class="vmPing.Views.OptionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Options"
+        UseLayoutRounding="True"
+        Height="560"
+        Width="640"
+        MinHeight="500"
+        MinWidth="620"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Background="{DynamicResource Theme.Window.Background}"
+        SourceInitialized="Window_SourceInitialized">
+
+    <Window.Resources>
+        <Style TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Regular"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource Theme.Text.Disabled}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TabControl TabStripPlacement="Left" HorizontalContentAlignment="Left">
+            <!-- Tab: Monitoring -->
+            <TabItem Header="Monitoring" Name="GeneralTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel Margin="20,0,20,15" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Monitoring"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+                        <!-- Ping interval -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Margin="0,10,0,0">
+                            <TextBlock Text="Ping interval:"
+                                       Width="110"/>
+                            <TextBox Name="PingInterval"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     Width="60"
+                                     MaxLength="5"/>
+                            <ComboBox Name="PingIntervalUnits" Width="100" Margin="10,0,0,0">
+                                <ComboBoxItem Content="seconds" IsSelected="True"/>
+                                <ComboBoxItem Content="minutes"/>
+                                <ComboBoxItem Content="hours"/>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <!-- Ping timeout -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Margin="0,10,0,0">
+                            <TextBlock Text="Ping timeout:"
+                                       Width="110"/>
+                            <TextBox Name="PingTimeout"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     Width="60"
+                                     MaxLength="2"/>
+                            <TextBlock Text="seconds"
+                                       Margin="10,0,0,0"/>
+                        </StackPanel>
+
+                        <!-- Down detection -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Down detection"
+                                   Margin="0,30,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal">
+                            <TextBlock Text="Mark a host down after"/>
+                            <TextBox Name="AlertThreshold"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     Width="60"
+                                     Margin="8,0"
+                                     MaxLength="2"/>
+                            <TextBlock Text="missed replies"/>
+                        </StackPanel>
+
+                        <!-- High latency detection -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,30,0,8">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="High latency detection"
+                                       Margin="0"
+                                       Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="High latency detection">
+                                <TextBlock>
+                                    Get an alert when a host is still up but replying slowly.
+                                    <LineBreak/>
+                                    <LineBreak/>
+                                    <Bold>Dynamic:</Bold> a reply is slow when it takes longer than the host's fastest reply plus the threshold.
+                                    <LineBreak/>
+                                    <LineBreak/>
+                                    <Bold>Fixed:</Bold> a reply is slow when it takes as long as the threshold or longer.
+                                </TextBlock>
+                            </Label>
+                        </DockPanel>
+
+                        <!-- Latency mode -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal">
+                            <RadioButton GroupName="LatencyMode"
+                                         Name="LatencyOffOption"
+                                         Content="Off"
+                                         IsChecked="True"/>
+                            <RadioButton GroupName="LatencyMode"
+                                         Name="LatencyDynamicOption"
+                                         Content="Dynamic"
+                                         Margin="24,0,0,0"/>
+                            <RadioButton GroupName="LatencyMode"
+                                         Name="LatencyFixedOption"
+                                         Content="Fixed"
+                                         Margin="24,0,0,0"/>
+                        </StackPanel>
+
+                        <!-- Threshold and slow reply count. Hidden when latency mode is off. -->
+                        <StackPanel DockPanel.Dock="Top">
+                            <StackPanel.Style>
+                                <Style TargetType="{x:Type StackPanel}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=LatencyOffOption}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+
+                            <!-- Threshold. The words around the box follow the mode. -->
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,12,0,0">
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Text" Value="Slow when"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=LatencyFixedOption}" Value="True">
+                                                    <Setter Property="Text" Value="Slow when a reply takes"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBox Name="HighLatencyMilliseconds"
+                                         PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                         Width="60"
+                                         Margin="8,0"
+                                         MaxLength="5"/>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Text" Value="ms slower than its fastest reply"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=LatencyFixedOption}" Value="True">
+                                                    <Setter Property="Text" Value="ms or longer"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+
+                            <!-- Slow reply count -->
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,10,0,0">
+                                <TextBlock Text="Mark a host slow after"/>
+                                <TextBox Name="HighLatencyTriggerCount"
+                                         PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                         Width="60"
+                                         Margin="8,0"
+                                         MaxLength="2"/>
+                                <TextBlock Text="slow replies"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab: Advanced -->
+            <TabItem Header="Advanced" Name="AdvancedTab">
+                <DockPanel Margin="20,0" LastChildFill="False">
+
+                    <!-- Header -->
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="Advanced ping options"
+                               Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                    <!-- TTL -->
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Margin="0,10,0,0">
+                        <TextBlock Text="Time to live:"
+                                   Width="110"/>
+                        <TextBox Name="TTL"
+                                 PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                 Width="80"
+                                 MaxLength="3"/>
+                        <TextBlock Text="hops"
+                                   Margin="10,0,0,0"/>
+                        <Label Style="{StaticResource LabelToolTip}" Tag="Time to live">
+                            How many routers a ping can pass through before it's dropped. Each router along the way counts as one hop.
+                        </Label>
+                    </StackPanel>
+
+                    <!-- Separator -->
+                    <Separator DockPanel.Dock="Top" Height="1" Background="{DynamicResource Theme.Panel.Border}" Margin="0,20"/>
+
+                    <!-- Packet size -->
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Margin="0">
+                        <Grid Width="160">
+                            <RadioButton GroupName="IcmpData"
+                                         Content="Data size"
+                                         Name="PacketSizeOption"
+                                         Checked="PacketSizeOption_Checked"
+                                         IsChecked="True"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBox Name="PacketSize"
+                                 PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                 TextChanged="PacketData_TextChanged"
+                                 Width="80"
+                                 MaxLength="5"
+                                 IsEnabled="{Binding IsChecked, ElementName=PacketSizeOption}"/>
+                        <TextBlock Text="bytes" Margin="10,0,0,0"
+                                   IsEnabled="{Binding IsChecked, ElementName=PacketSizeOption}"/>
+                    </StackPanel>
+
+                    <!-- Packet data -->
+                    <DockPanel DockPanel.Dock="Top"
+                                Margin="0,7,0,0">
+                        <Grid DockPanel.Dock="Left"
+                              Width="160">
+                            <RadioButton GroupName="IcmpData"
+                                         Content="Custom data"
+                                         Name="UseCustomPacketOption"
+                                         Checked="UseCustomPacketOption_Checked"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Top"/>
+                        </Grid>
+                        <TextBox Name="PacketData"
+                                 TextChanged="PacketData_TextChanged"
+                                 Height="80"
+                                 DockPanel.Dock="Right"
+                                 VerticalContentAlignment="Top"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 MaxLength="65500"
+                                 IsEnabled="{Binding IsChecked, ElementName=UseCustomPacketOption}"/>
+                    </DockPanel>
+
+                    <!-- Total packet size -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Left" Margin="20,15,0,0">
+                        <TextBlock Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   Text="Total packet size:"/>
+                        <TextBlock Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   Name="Bytes"
+                                   Margin="6,0,4,0"
+                                   Text="64"/>
+                        <TextBlock Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   Text="bytes"/>
+                    </StackPanel>
+
+                    <!-- Separator -->
+                    <Separator DockPanel.Dock="Top" Height="1" Background="{DynamicResource Theme.Panel.Border}" Margin="0,20"/>
+
+                    <!-- Fragment / Don't fragment -->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+                        <CheckBox DockPanel.Dock="Left"
+                                  Name="DontFragment"
+                                  Content="Don't fragment"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Don't fragment">
+                            <TextBlock>
+                                Tells routers to drop a packet that's too big instead of splitting it up.
+                                <LineBreak/>
+                                <LineBreak/>
+                                Tip: turn this on and adjust the packet size to find the largest packet your network can carry (the MTU).
+                            </TextBlock>
+                        </Label>
+                    </DockPanel>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Tab: Popups -->
+            <TabItem Header="Popups" Name="PopupAlertsTab">
+                <DockPanel Margin="20,0" LastChildFill="False">
+
+                    <!-- Header -->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left"
+                                   Text="Popup alerts"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Popup alerts">
+                            <TextBlock>
+                                A small popup appears in the lower-right corner of your screen when a host goes down or comes back up.
+                                <LineBreak/>
+                                <LineBreak/>
+                                Show them always, only while vmPing-Neo is minimized, or turn them off.
+                            </TextBlock>
+                        </Label>
+                    </DockPanel>
+
+                    <!-- When to show popups -->
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="Show popup alerts:"
+                               Margin="0,10,0,0"/>
+                    <RadioButton DockPanel.Dock="Top"
+                                 GroupName="PopupAlerts"
+                                 Content="Always"
+                                 Name="PopupsAlwaysOption"
+                                 Margin="0,8,0,0"
+                                 IsChecked="True"/>
+                    <RadioButton DockPanel.Dock="Top"
+                                 GroupName="PopupAlerts"
+                                 Content="Only while vmPing-Neo is minimized"
+                                 Name="PopupsMinimizedOption"
+                                 Margin="0,6"/>
+                    <RadioButton DockPanel.Dock="Top"
+                                 GroupName="PopupAlerts"
+                                 Content="Never"
+                                 Name="PopupsDisabledOption"/>
+
+                    <!-- Auto-dismiss. Grayed out when popups are off. -->
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Margin="0,20,0,0"
+                                IsEnabled="{Binding IsChecked, ElementName=PopupsDisabledOption, Converter={StaticResource InverseBooleanConverter}}">
+                        <CheckBox Name="IsAutoDismissEnabled"
+                                  Content="Close popups after"
+                                  VerticalAlignment="Center"
+                                  IsChecked="True"/>
+                        <TextBox Name="AutoDismissInterval"
+                                 PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                 IsEnabled="{Binding IsChecked, ElementName=IsAutoDismissEnabled}"
+                                 Width="60"
+                                 Margin="8,0"
+                                 MaxLength="2"/>
+                        <TextBlock Text="seconds"/>
+                    </StackPanel>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Tab: Email Alerts -->
+            <TabItem Header="Email" Name="EmailAlertsTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel Margin="20,0,20,15">
+
+                        <!-- Header -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Email alerts"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,15,0,15">
+                            <CheckBox DockPanel.Dock="Top"
+                                      Name="IsEmailAlertsEnabled"
+                                      Content="Enable email alerts"
+                                      Click="IsEmailAlertsEnabled_Click"
+                                      IsChecked="True"/>
+                            <Label Style="{StaticResource LabelToolTip}" Tag="Enable email alerts">
+                                Send an email every time a host goes down or comes back up.
+                            </Label>
+                        </StackPanel>
+
+                        <DockPanel LastChildFill="False"
+                                   DockPanel.Dock="Top"
+                                   Margin="0"
+                                   Visibility="{Binding IsChecked, ElementName=IsEmailAlertsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <DockPanel.Resources>
+                                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter Property="Margin" Value="0,0,12,0"/>
+                                </Style>
+                                <Style TargetType="{x:Type DockPanel}">
+                                    <Setter Property="Margin" Value="0,3,0,3"/>
+                                    <Setter Property="DockPanel.Dock" Value="Top"/>
+                                </Style>
+                            </DockPanel.Resources>
+
+                            <!-- Server information subheading -->
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="Server information"
+                                       Margin="0,0,0,6"
+                                       Style="{StaticResource OptionSubHeaderTextStyle}"/>
+
+                            <!-- SMTP Server-->
+                            <DockPanel>
+                                <Grid Width="120">
+                                    <TextBlock Text="SMTP server"/>
+                                </Grid>
+                                <TextBox Name="SmtpServer"/>
+                            </DockPanel>
+
+                            <!-- SMTP Port -->
+                            <DockPanel>
+                                <Grid Width="120">
+                                    <TextBlock Text="Port"/>
+                                </Grid>
+                                <TextBox Name="SmtpPort"
+                                         PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                         HorizontalAlignment="Left"
+                                         MaxLength="5"
+                                         Width="75"/>
+                                <CheckBox Name="IsSmtpSslEnabled"
+                                          Content="Use STARTTLS"
+                                          FontSize="13"
+                                          Margin="50,0,0,0"/>
+                            </DockPanel>
+
+                            <!-- SMTP User. Authentication is used when a username is entered. -->
+                            <DockPanel>
+                                <Grid Width="120">
+                                    <TextBlock Text="Username"/>
+                                </Grid>
+                                <Grid>
+                                    <TextBox Name="SmtpUsername"/>
+                                    <!-- Placeholder, shown while the username is empty -->
+                                    <TextBlock Text="(optional)"
+                                               Margin="6,0,0,0"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center"
+                                               FontSize="14"
+                                               Foreground="{DynamicResource Theme.Text.Disabled}"
+                                               IsHitTestVisible="False">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ElementName=SmtpUsername, Path=Text}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </DockPanel>
+
+                            <!-- SMTP Password -->
+                            <DockPanel>
+                                <Grid Width="120">
+                                    <TextBlock Text="Password"/>
+                                </Grid>
+                                <Grid>
+                                    <PasswordBox Name="SmtpPassword"
+                                                 PasswordChanged="SmtpPassword_PasswordChanged"/>
+                                    <!-- Placeholder, shown while the password is empty. PasswordChanged shows and hides it. -->
+                                    <TextBlock x:Name="SmtpPasswordPlaceholder"
+                                               Text="(optional)"
+                                               Margin="6,0,0,0"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center"
+                                               FontSize="14"
+                                               Foreground="{DynamicResource Theme.Text.Disabled}"
+                                               IsHitTestVisible="False"/>
+                                </Grid>
+                            </DockPanel>
+
+                            <!-- Email addresses subheading -->
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="Email addresses"
+                                       Margin="0,12,0,6"
+                                       Style="{StaticResource OptionSubHeaderTextStyle}"/>
+
+                            <!-- From Address-->
+                            <DockPanel>
+                                <Grid Width="120">
+                                    <TextBlock Text="From address"/>
+                                </Grid>
+                                <TextBox Name="EmailFromAddress"/>
+                            </DockPanel>
+
+                            <!-- Recipient Address-->
+                            <DockPanel>
+                                <Grid Width="120">
+                                    <TextBlock Text="Recipient address"/>
+                                </Grid>
+                                <TextBox Name="EmailRecipientAddress"
+                                         LostFocus="EmailRecipientAddress_LostFocus"/>
+                            </DockPanel>
+
+                            <!-- Test button -->
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Name="TestEmailButton"
+                                    Visibility="{Binding IsChecked, ElementName=IsEmailAlertsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    DockPanel.Dock="Top"
+                                    Click="TestEmail_Click"
+                                    Padding="15,5"
+                                    Margin="0,18,0,0"
+                                    Content="Send test email"
+                                    HorizontalAlignment="Left"/>
+                        </DockPanel>
+                    </DockPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab: Sounds -->
+            <TabItem Header="Sounds" Name="AudioAlertTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel Margin="20,0,20,15" LastChildFill="False">
+
+                    <!-- Header -->
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="Sound alerts"
+                               Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                    <!-- Host down: checkbox, file, then browse and play -->
+                    <CheckBox DockPanel.Dock="Top"
+                              Name="IsAudioDownAlertEnabled"
+                              Click="IsAudioDownAlertEnabled_Click"
+                              Content="Play a sound when a host goes down"
+                              Margin="0,15,0,0"
+                              MinHeight="20"
+                              IsChecked="True"/>
+                    <StackPanel DockPanel.Dock="Top"
+                                Margin="22,8,0,0"
+                                IsEnabled="{Binding IsChecked, ElementName=IsAudioDownAlertEnabled}">
+                        <Grid>
+                            <TextBox Name="AudioDownFilePath"/>
+                            <!-- Placeholder, shown while no file is chosen -->
+                            <TextBlock Text="Choose a .wav file"
+                                       Margin="6,0,0,0"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       FontSize="14"
+                                       Foreground="{DynamicResource Theme.Text.Disabled}"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ElementName=AudioDownFilePath, Path=Text}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,8,0,0">
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Click="AudioDownBrowse_Click"
+                                    Width="85"
+                                    Content="Browse..."/>
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Click="AudioDownPlay_Click"
+                                    Width="85"
+                                    Margin="8,0,0,0"
+                                    Content="Play"
+                                    IsEnabled="{Binding Text, ElementName=AudioDownFilePath, Converter={StaticResource StringLengthToBoolConverter}}"/>
+                        </StackPanel>
+
+                        <!-- Intermittent repeat while any host stays down -->
+                        <DockPanel LastChildFill="False" Margin="0,12,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsAudioDownRepeatEnabled"
+                                      Content="Repeat sound intermittently until all hosts recover"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Intermittent down alert">
+                                <TextBlock>
+                                    Keeps playing the down alert sound at the chosen interval while at least one host remains offline.
+                                    <LineBreak/>
+                                    <LineBreak/>
+                                    Stops automatically when all hosts recover, or press Ctrl+M to silence the current outage.
+                                </TextBlock>
+                            </Label>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="22,6,0,0"
+                                    IsEnabled="{Binding IsChecked, ElementName=IsAudioDownRepeatEnabled}">
+                            <TextBlock Text="Repeat every"/>
+                            <TextBox Name="AudioDownRepeatInterval"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     Width="60"
+                                     Margin="8,0"
+                                     MaxLength="4"/>
+                            <TextBlock Text="seconds"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Host up: checkbox, file, then browse and play -->
+                    <CheckBox DockPanel.Dock="Top"
+                              Name="IsAudioUpAlertEnabled"
+                              Click="IsAudioUpAlertEnabled_Click"
+                              Content="Play a sound when a host comes back up"
+                              Margin="0,25,0,0"
+                              IsChecked="True"/>
+                    <StackPanel DockPanel.Dock="Top"
+                                Margin="22,8,0,0"
+                                IsEnabled="{Binding IsChecked, ElementName=IsAudioUpAlertEnabled}">
+                        <Grid>
+                            <TextBox Name="AudioUpFilePath"/>
+                            <!-- Placeholder, shown while no file is chosen -->
+                            <TextBlock Text="Choose a .wav file"
+                                       Margin="6,0,0,0"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       FontSize="14"
+                                       Foreground="{DynamicResource Theme.Text.Disabled}"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ElementName=AudioUpFilePath, Path=Text}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,8,0,0">
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Click="AudioUpBrowse_Click"
+                                    Width="85"
+                                    Content="Browse..."/>
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Click="AudioUpPlay_Click"
+                                    Width="85"
+                                    Margin="8,0,0,0"
+                                    Content="Play"
+                                    IsEnabled="{Binding Text, ElementName=AudioUpFilePath, Converter={StaticResource StringLengthToBoolConverter}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    </DockPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab: Logging -->
+            <TabItem Header="Logging" Name="LogOutputTab">
+                <DockPanel Margin="20,0" LastChildFill="False">
+
+                    <!-- Header -->
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="Logging"
+                               Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                    <!-- Log all ping output -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,15,0,0">
+                        <CheckBox Name="IsLogOutputEnabled"
+                                  Content="Save ping output (one file per host)"/>
+                        <Label Style="{StaticResource LabelToolTip}" Tag="Save ping output">
+                            Save each host's ping output to its own text file (hostname.txt) in the log folder.
+                        </Label>
+                    </StackPanel>
+
+                    <!-- Log status changes -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,10,0,0">
+                        <CheckBox Name="IsLogStatusChangesEnabled"
+                                  Content="Save status changes (vmPing-Neo-status.txt)"/>
+                        <Label Style="{StaticResource LabelToolTip}" Tag="Save status changes">
+                            <TextBlock>
+                                Record each time a host goes down or comes back up in vmPing-Neo-status.txt in the log folder.
+                                <LineBreak/>
+                                <LineBreak/>
+                                The file is tab separated, so it opens neatly in Excel or imports into a database.
+                            </TextBlock>
+                        </Label>
+                    </StackPanel>
+
+                    <!-- Log folder. Grayed out when both logs are off. -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,20,0,0">
+                        <StackPanel.Style>
+                            <Style TargetType="{x:Type StackPanel}">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsChecked, ElementName=IsLogOutputEnabled}" Value="False"/>
+                                            <Condition Binding="{Binding IsChecked, ElementName=IsLogStatusChangesEnabled}" Value="False"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="IsEnabled" Value="False"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Log folder"/>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Name="LogFolder"/>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource ButtonStyle}"
+                                    Click="BrowseLogFolder_Click"
+                                    Width="85"
+                                    Margin="8,0,0,0"
+                                    Content="Browse..."/>
+                        </Grid>
+                        <Button Style="{StaticResource LinkButtonStyle}"
+                                Click="OpenLogFolder_Click"
+                                Content="Open folder"
+                                HorizontalAlignment="Left"
+                                Margin="0,8,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Tab: Window -->
+            <TabItem Header="Window" Name="WindowTab">
+                <DockPanel Margin="20,0" LastChildFill="False">
+
+                    <!-- Header -->
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="Window"
+                               Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                    <!-- Always on top -->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,15,0,0">
+                        <CheckBox DockPanel.Dock="Left"
+                                  Name="IsAlwaysOnTopEnabled"
+                                  Content="Always on top"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Always on top">
+                            Keep vmPing-Neo visible above your other windows.
+                        </Label>
+                    </DockPanel>
+
+                    <!-- System tray -->
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="System tray"
+                               Margin="0,20,0,0"
+                               Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                    <!-- Minimize to tray -->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,6,0,0">
+                        <CheckBox DockPanel.Dock="Left"
+                                  Name="IsMinimizeToTrayEnabled"
+                                  Content="Minimize to tray"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Minimize to tray">
+                            <TextBlock>
+                                Minimizing vmPing-Neo sends it to the system tray instead of the taskbar. Click the tray icon to bring it back.
+                                <LineBreak/>
+                                <LineBreak/>
+                                Can't see the icon? Windows may hide it under the ^ arrow. To keep it showing, open the taskbar settings and turn vmPing-Neo on under the system tray icons. (Steps vary by Windows version.)
+                            </TextBlock>
+                        </Label>
+                    </DockPanel>
+                    <!-- Close to tray -->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                        <CheckBox DockPanel.Dock="Left"
+                                  Name="IsExitToTrayEnabled"
+                                  Content="Close to tray"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Close to tray">
+                            <TextBlock>
+                                Closing the window keeps vmPing-Neo running in the system tray. To quit, right-click the tray icon and choose Exit vmPing-Neo.
+                                <LineBreak/>
+                                <LineBreak/>
+                                Can't see the icon? Windows may hide it under the ^ arrow. To keep it showing, open the taskbar settings and turn vmPing-Neo on under the system tray icons. (Steps vary by Windows version.)
+                            </TextBlock>
+                        </Label>
+                    </DockPanel>
+                    <!-- Always show tray icon -->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                        <CheckBox DockPanel.Dock="Left"
+                                  Name="IsAlwaysShowTrayIconEnabled"
+                                  Content="Always show tray icon"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Always show tray icon">
+                            Keep vmPing-Neo's icon in the system tray all the time, not just when it's minimized or closed to the tray. Click the icon to bring vmPing-Neo to the front.
+                        </Label>
+                    </DockPanel>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Tab: Startup -->
+            <TabItem Header="Startup" Name="StartupTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel Margin="20,0,20,15" LastChildFill="False">
+
+                        <!-- Header -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Startup"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                        <!-- Startup mode selection -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="When vmPing-Neo opens:"
+                                   Margin="0,0,0,5"/>
+                        <ComboBox DockPanel.Dock="Top"
+                                  Name="StartupMode"
+                                  Width="240">
+                            <ComboBoxItem Content="Show empty probes" Tag="Standard" IsSelected="True"/>
+                            <ComboBoxItem Content="Open the multi-input window" Tag="Standard"/>
+                            <ComboBoxItem Content="Load a favorite" Tag="Favorite"/>
+                        </ComboBox>
+                        <!-- Initial probe / column count -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Margin="0,13,0,0">
+                            <!-- Style to control visibility based on selected startup mode -->
+                            <StackPanel.Style>
+                                <Style>
+                                    <Setter Property="StackPanel.Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=StartupMode, Path=SelectedItem.Tag}" Value="Standard">
+                                            <Setter Property="StackPanel.Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <!-- Probe count -->
+                            <StackPanel Margin="0,0,30,0">
+                                <TextBlock Text="Probes:"
+                                           Margin="0,0,0,4"/>
+                                <TextBox Name="InitialProbeCount"
+                                         PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                         Width="60"
+                                         HorizontalAlignment="Left"
+                                         MaxLength="2"/>
+                            </StackPanel>
+                            <!-- Column count-->
+                            <StackPanel>
+                                <TextBlock Text="Columns:"
+                                           Margin="0,0,0,4"/>
+                                <TextBox Name="InitialColumnCount"
+                                         PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                         Width="60"
+                                         HorizontalAlignment="Left"
+                                         MaxLength="2"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- Select a favorite -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Margin="0,13,0,0">
+                            <!-- Style to control visibility based on selected startup mode -->
+                            <StackPanel.Style>
+                                <Style>
+                                    <Setter Property="StackPanel.Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=StartupMode, Path=SelectedItem.Tag}" Value="Favorite">
+                                            <Setter Property="StackPanel.Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <!-- Favorite selection -->
+                            <StackPanel Margin="0,0,35,0">
+                                <TextBlock Text="Select a favorite:"
+                                           Margin="0,0,0,4"/>
+                                <ComboBox DockPanel.Dock="Top"
+                                          Name="InitialFavorite"
+                                          Width="250">
+                                </ComboBox>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Start minimized -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,20,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsStartMinimizedEnabled"
+                                      Content="Start minimized"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Start minimized">
+                                <TextBlock>
+                                    Open vmPing-Neo minimized to the taskbar.
+                                    <LineBreak/>
+                                    <LineBreak/>
+                                    If Minimize to tray is also on, vmPing-Neo starts hidden in the system tray instead.
+                                    <LineBreak/>
+                                    <LineBreak/>
+                                    This only applies to the first copy. If vmPing-Neo is already running, a new copy opens normally.
+                                </TextBlock>
+                            </Label>
+                        </DockPanel>
+
+                        <!-- Window size -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Window size"
+                                   Margin="0,20,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <RadioButton DockPanel.Dock="Top"
+                                     GroupName="WindowSize"
+                                     Name="WindowSizeRememberOption"
+                                     Content="Remember the last size"
+                                     Margin="0,0,0,6"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal">
+                            <Grid Width="150">
+                                <RadioButton GroupName="WindowSize"
+                                             Name="WindowSizeFixedOption"
+                                             Content="Fixed size:"
+                                             IsChecked="True"
+                                             HorizontalAlignment="Left"
+                                             VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock Text="Width"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <TextBox Name="FixedWindowWidth"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     IsEnabled="{Binding ElementName=WindowSizeFixedOption, Path=IsChecked}"
+                                     Width="60"
+                                     MaxLength="4"/>
+                            <TextBlock Text="Height"
+                                       VerticalAlignment="Center"
+                                       Margin="15,0,5,0"/>
+                            <TextBox Name="FixedWindowHeight"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"
+                                     IsEnabled="{Binding ElementName=WindowSizeFixedOption, Path=IsChecked}"
+                                     Width="60"
+                                     MaxLength="4"/>
+                        </StackPanel>
+
+                        <!-- Window position -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Window position"
+                                   Margin="0,20,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <RadioButton DockPanel.Dock="Top"
+                                     GroupName="WindowPosition"
+                                     Name="WindowPositionDefaultOption"
+                                     Content="Let Windows choose"
+                                     IsChecked="True"/>
+                        <RadioButton DockPanel.Dock="Top"
+                                     GroupName="WindowPosition"
+                                     Name="WindowPositionRememberOption"
+                                     Content="Remember the last position"
+                                     Margin="0,6"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal">
+                            <Grid Width="150">
+                                <RadioButton GroupName="WindowPosition"
+                                             Name="WindowPositionFixedOption"
+                                             Content="Fixed position:"
+                                             HorizontalAlignment="Left"
+                                             VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock Text="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <TextBox Name="FixedWindowLeft"
+                                     PreviewTextInput="SignedNumericTextbox_PreviewTextInput"
+                                     IsEnabled="{Binding ElementName=WindowPositionFixedOption, Path=IsChecked}"
+                                     Width="60"
+                                     MaxLength="5"/>
+                            <TextBlock Text="Top"
+                                       VerticalAlignment="Center"
+                                       Margin="15,0,5,0"/>
+                            <TextBox Name="FixedWindowTop"
+                                     PreviewTextInput="SignedNumericTextbox_PreviewTextInput"
+                                     IsEnabled="{Binding ElementName=WindowPositionFixedOption, Path=IsChecked}"
+                                     Width="60"
+                                     MaxLength="5"/>
+                        </StackPanel>
+                    </DockPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab: Appearance -->
+            <TabItem Header="Appearance" Name="AppearanceTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel LastChildFill="False"
+                               Margin="20,0,20,20">
+                        <DockPanel.Resources>
+                            <!-- Theme sample probe -->
+                            <Style x:Key="ThemeSampleStyle" TargetType="{x:Type Border}">
+                                <Setter Property="Margin" Value="0,0,4,0"/>
+                                <Setter Property="Padding" Value="5,4"/>
+                                <Setter Property="CornerRadius" Value="3"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Theme.Probe.Border}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                            </Style>
+                        </DockPanel.Resources>
+
+                        <!-- Header -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Appearance"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                        <!-- Theme -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Theme"
+                                   Margin="0,10,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+
+                        <!-- Theme picker -->
+                        <Grid DockPanel.Dock="Top">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ThemePicker"
+                                      HorizontalAlignment="Stretch"
+                                      HorizontalContentAlignment="Stretch"
+                                      SelectionChanged="ThemePicker_SelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding Description}"
+                                                       Margin="12,0,2,0"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource Theme.Text.Secondary}"/>
+                                            <TextBlock Text="{Binding Name}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource ButtonStyle}"
+                                    Click="ManageThemes_Click"
+                                    Padding="15,5"
+                                    Margin="8,0,0,0"
+                                    Content="Manage themes..."/>
+                        </Grid>
+
+                        <!-- Theme sample: the selected theme's probe colors -->
+                        <UniformGrid x:Name="ThemeSample"
+                                     DockPanel.Dock="Top"
+                                     Columns="6"
+                                     Margin="0,8,0,0">
+                            <Border Style="{StaticResource ThemeSampleStyle}" Background="{Binding BackgroundInactive, Converter={StaticResource StringToBrushConverter}}">
+                                <TextBlock Text="Inactive" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding ForegroundInactive, Converter={StaticResource StringToBrushConverter}}"/>
+                            </Border>
+                            <Border Style="{StaticResource ThemeSampleStyle}" Background="{Binding BackgroundUp, Converter={StaticResource StringToBrushConverter}}">
+                                <TextBlock Text="Up" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding ForegroundUp, Converter={StaticResource StringToBrushConverter}}"/>
+                            </Border>
+                            <Border Style="{StaticResource ThemeSampleStyle}" Background="{Binding BackgroundDown, Converter={StaticResource StringToBrushConverter}}">
+                                <TextBlock Text="Down" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding ForegroundDown, Converter={StaticResource StringToBrushConverter}}"/>
+                            </Border>
+                            <Border Style="{StaticResource ThemeSampleStyle}" Background="{Binding BackgroundIndeterminate, Converter={StaticResource StringToBrushConverter}}">
+                                <TextBlock Text="Warning" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding ForegroundIndeterminate, Converter={StaticResource StringToBrushConverter}}"/>
+                            </Border>
+                            <Border Style="{StaticResource ThemeSampleStyle}" Background="{Binding BackgroundError, Converter={StaticResource StringToBrushConverter}}">
+                                <TextBlock Text="Error" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding ForegroundError, Converter={StaticResource StringToBrushConverter}}"/>
+                            </Border>
+                            <Border Style="{StaticResource ThemeSampleStyle}" Background="{Binding BackgroundTool, Converter={StaticResource StringToBrushConverter}}">
+                                <TextBlock Text="Tool" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding ForegroundTool, Converter={StaticResource StringToBrushConverter}}"/>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Probes -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Probes"
+                                   Margin="0,20,0,0"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <!-- Space between probes -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,6,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsProbeSpacingEnabled"
+                                      Content="Space between probes"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Space between probes">
+                                Add a small gap between probes and round their corners. Turn it off to fit probes edge to edge, with a thin line between them.
+                            </Label>
+                        </DockPanel>
+                        <!-- Pulse animation around down hosts -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsDownPulseAnimationEnabled"
+                                      Content="Pulse border around down hosts"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Pulse border around down hosts">
+                                Highlight offline hosts with a continuous pulsing red border until they recover.
+                            </Label>
+                        </DockPanel>
+                        <!-- Grafana-style bottom status summary bar -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsStatusBarVisible"
+                                      Content="Show bottom status summary bar"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Status summary bar">
+                                Show a Grafana-style NOC telemetry bar at the bottom with uptime %, UP/DOWN counts, average latency, packet loss, latest alert, silence alarm button, and live clock.
+                            </Label>
+                        </DockPanel>
+                        <!-- Ping history log on cards -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsPingLogVisible"
+                                      Content="Show ping history log on cards"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Ping history log">
+                                Turn this off to hide the scrolling ping reply lines inside each card and let the latency chart expand to fill the card.
+                            </Label>
+                        </DockPanel>
+                        <!-- Host IP address below card title -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsHostIpVisible"
+                                      Content="Show host IP address below card title"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Host IP below title">
+                                Display the host IP address right underneath the card title (alias or DNS hostname).
+                            </Label>
+                        </DockPanel>
+                        <!-- Individual Start/Stop button on each card -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsIndividualStartStopVisible"
+                                      Content="Show individual Start/Stop buttons on cards"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Individual Start/Stop buttons">
+                                Turn this off to hide the Ping/Stop button on each card and give hostnames more room. You can still Start/Stop any single host from its right-click menu or press Enter on a new card.
+                            </Label>
+                        </DockPanel>
+                        <!-- Category header visual style -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="0,12,0,0">
+                            <TextBlock Text="Category header style:"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+                            <ComboBox Name="CategoryHeaderStyleCombo"
+                                      Width="230"
+                                      VerticalAlignment="Center">
+                                <ComboBoxItem Content="Banner + Accent Bar (Recommended)"/>
+                                <ComboBoxItem Content="Bold Title + Thick Line"/>
+                                <ComboBoxItem Content="Minimal (Thin Line)"/>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <!-- Grid & Rotating Pages -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Grid &amp; rotating pages"
+                                   Margin="0,18,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="0,2,0,8">
+                            <TextBlock Text="Rows per page:"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+                            <TextBox Name="PageRowsBox"
+                                     Width="56"
+                                     MaxLength="2"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                            <TextBlock Text="(0 = all hosts on 1 page, 1–10 = paged)"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,8">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsOneCategoryPerPageEnabled"
+                                      Content="Show 1 category per page (rotating pages)"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="1 category per page">
+                                Start each category on its own page so sections are never mixed on screen. Large categories still split across pages when Rows per page is greater than 0.
+                            </Label>
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,8">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsPageRotationEnabled"
+                                      Content="Auto-rotate pages every"
+                                      VerticalAlignment="Center"/>
+                            <TextBox DockPanel.Dock="Left"
+                                     Name="PageRotationIntervalBox"
+                                     Width="56"
+                                     MaxLength="4"
+                                     Margin="8,0,6,0"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="seconds"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"/>
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsJumpToDownPageEnabled"
+                                      Content="Jump to page automatically when a host goes down"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Jump to page on Down">
+                                When paged view is active, immediately switch to the page containing any host that transitions to Offline. All hidden pages continue pinging in the background.
+                            </Label>
+                        </DockPanel>
+
+                        <!-- Display Zoom -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Display zoom"
+                                   Margin="0,18,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Slider Name="UiZoomSlider"
+                                    Style="{DynamicResource SliderStyle}"
+                                    Minimum="75"
+                                    Maximum="180"
+                                    Value="100"
+                                    TickFrequency="5"
+                                    SmallChange="5"
+                                    LargeChange="10"
+                                    IsSnapToTickEnabled="True"
+                                    TickPlacement="BottomRight"
+                                    Width="210"
+                                    ValueChanged="UiZoomSlider_ValueChanged"/>
+                            <TextBlock Name="UiZoomValueText"
+                                       Text="100%"
+                                       FontWeight="SemiBold"
+                                       Margin="12,0,0,0"
+                                       Width="48"/>
+                            <Button Style="{StaticResource ButtonStyle}"
+                                    Content="Reset"
+                                    Padding="10,3"
+                                    Margin="6,0,0,0"
+                                    Click="ResetUiZoom_Click"/>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Scales hostnames, status badges, latency, charts, statistics, and bottom bar without overflowing the screen. Shortcut: Ctrl + Mouse Wheel or Ctrl + / Ctrl - / Ctrl 0."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"/>
+                    </DockPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab: Configuration -->
+            <TabItem Header="Configuration" Name="ConfigurationTab">
+                <Grid Margin="20,0,20,15">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left"
+                                   Text="Configuration file"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+                        <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Configuration file">
+                            <TextBlock>
+                                vmPing-Neo automatically creates and saves its configuration file in %APPDATA%\vmPing-Neo\vmPing-Neo.xml (or next to vmPing-Neo.exe in portable mode).
+                                <LineBreak/>
+                                <LineBreak/>
+                                Edit the XML directly below, import or export backups, or restore the default configuration at any time.
+                            </TextBlock>
+                        </Label>
+                    </DockPanel>
+
+                    <!-- Storage location -->
+                    <StackPanel Grid.Row="1" Margin="0,4,0,10">
+                        <TextBlock Name="ConfigStorageSummary"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Theme.Text.Secondary}"
+                                   Margin="0,0,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Name="ConfigFilePathBox"
+                                     IsReadOnly="True"
+                                     FontSize="12"/>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource ButtonStyle}"
+                                    Click="OpenConfigFolder_Click"
+                                    Padding="12,5"
+                                    Margin="8,0,0,0"
+                                    Content="Open folder"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Actions -->
+                    <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Name="ApplyConfigXmlButton"
+                                Click="ApplyConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Apply XML"/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="ReloadConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Reload"/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="ImportConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Import..."/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="ExportConfigXml_Click"
+                                Padding="12,5"
+                                Margin="0,0,8,4"
+                                Content="Export..."/>
+                        <Button Style="{StaticResource ButtonStyle}"
+                                Click="RestoreConfigDefaults_Click"
+                                Padding="12,5"
+                                Margin="0,0,0,4"
+                                Content="Restore defaults"/>
+                    </WrapPanel>
+
+                    <!-- Raw XML Editor -->
+                    <TextBox Grid.Row="3"
+                             Name="ConfigXmlEditor"
+                             FontFamily="Consolas"
+                             FontSize="12"
+                             AcceptsReturn="True"
+                             AcceptsTab="True"
+                             TextWrapping="NoWrap"
+                             VerticalContentAlignment="Top"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             TextChanged="ConfigXmlEditor_TextChanged"/>
+
+                    <!-- Status feedback -->
+                    <TextBlock Grid.Row="4"
+                               Name="ConfigEditorStatus"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Theme.Text.Secondary}"
+                               Margin="0,8,0,0"/>
+                </Grid>
+            </TabItem>
+
+        </TabControl>
+
+
+        <!-- Button Section -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource Theme.Panel.Border}" Background="{DynamicResource Theme.Panel.Background}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="9" HorizontalAlignment="Right">
+                <CheckBox DockPanel.Dock="Top"
+                          Name="SaveAsDefaults"
+                          Content="Keep these settings next time vmPing-Neo starts"
+                          IsChecked="True"
+                          FontSize="13"
+                          HorizontalAlignment="Right"/>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,9,0,0" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource ButtonStyle}"
+                            Click="OK_Click"
+                            Margin="0,0,9,0"
+                            IsDefault="True"
+                            Width="85"
+                            Content="OK"/>
+                    <Button Style="{StaticResource ButtonStyle}"
+                            IsCancel="True"
+                            Width="85"
+                            Content="Cancel"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -244,7 +244,11 @@ ModelManifest.xml
 # FAKE - F# Make
 .fake/
 
-# Local vmPing configuration and optional build-time embedded seed (never commit private hosts)
+# Local vmPing-Neo configuration and optional build-time embedded seed (never commit private hosts)
+vmPing-Neo/Configuration/vmPing-Neo.seed.xml
+vmPing-Neo/Configuration/vmPing.seed.xml
 vmPing/Configuration/vmPing.seed.xml
+vmPing-Neo.seed.xml
+vmPing-Neo.xml
 vmPing.seed.xml
 vmPing.xml

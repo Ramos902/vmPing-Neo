@@ -10,8 +10,9 @@ REM   build-windows.bat win-arm64  (gera ARM64)
 REM ============================================================================
 
 set "ROOT_DIR=%~dp0"
-set "PROJECT=%ROOT_DIR%vmPing\vmPing.csproj"
-set "SEED_FILE=%ROOT_DIR%vmPing\Configuration\vmPing.seed.xml"
+set "PROJECT=%ROOT_DIR%vmPing-Neo\vmPing-Neo.csproj"
+set "SEED_FILE=%ROOT_DIR%vmPing-Neo\Configuration\vmPing-Neo.seed.xml"
+set "LEGACY_SEED_FILE=%ROOT_DIR%vmPing-Neo\Configuration\vmPing.seed.xml"
 set "RID=%~1"
 if "%RID%"=="" set "RID=win-x64"
 set "OUT_DIR=%ROOT_DIR%publish\%RID%"
@@ -27,7 +28,9 @@ echo ===========================================================================
 echo  vmPing-Neo - Build Windows Autocontido (%RID%)
 echo ============================================================================
 if exist "%SEED_FILE%" (
-    echo  Padrao embutido: SIM ^(vmPing\Configuration\vmPing.seed.xml^)
+    echo  Padrao embutido: SIM ^(vmPing-Neo\Configuration\vmPing-Neo.seed.xml^)
+) else if exist "%LEGACY_SEED_FILE%" (
+    echo  Padrao embutido: SIM ^(vmPing-Neo\Configuration\vmPing.seed.xml^)
 ) else (
     echo  Padrao embutido: NAO ^(usara configuracao limpa na 1a abertura^)
 )
@@ -58,13 +61,13 @@ if errorlevel 1 (
 )
 
 echo.
-if exist "%OUT_DIR%\vmPing.exe" (
-    for %%I in ("%OUT_DIR%\vmPing.exe") do set "EXE_SIZE=%%~zI"
+if exist "%OUT_DIR%\vmPing-Neo.exe" (
+    for %%I in ("%OUT_DIR%\vmPing-Neo.exe") do set "EXE_SIZE=%%~zI"
     set /a "EXE_MB=!EXE_SIZE! / 1048576"
     echo [OK] Build concluido com sucesso.
-    echo      Executavel: %OUT_DIR%\vmPing.exe ^(~!EXE_MB! MB / !EXE_SIZE! bytes^)
+    echo      Executavel: %OUT_DIR%\vmPing-Neo.exe ^(~!EXE_MB! MB / !EXE_SIZE! bytes^)
 ) else (
-    echo [AVISO] Publish concluiu, mas vmPing.exe nao foi encontrado em "%OUT_DIR%".
+    echo [AVISO] Publish concluiu, mas vmPing-Neo.exe nao foi encontrado em "%OUT_DIR%".
 )
 echo.
 endlocal

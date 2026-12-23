@@ -19,8 +19,8 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 - **Grafana-Style Bottom Status Bar:** Live telemetry footer optimized for vertical `9:16` and widescreen screens, displaying overall availability (`%` + `UP/Total` bar), `UP / DOWN / WARN / IDLE` counts, `AVG / MAX` latency, packet `LOSS %`, clickable last alert (opens Status History), live clock, and quick alarm silencing. Toggleable via **View > Status Summary Bar** or **Options > Appearance**.
 - **Global Responsive UI Zoom (`75%`–`180%`):** Scales hostnames, status badges, latency values, sparklines, statistics, buttons, and the bottom bar proportionally while keeping all tiles fitted inside the viewport. Adjust from the top **Zoom** menu (slider + `85%`, `100%`, `125%`, `150%` presets), **View > Zoom**, `Ctrl + Scroll`, keyboard shortcuts, or **Options > Appearance**.
 - **Pulsing Outage Alerts & Intermittent Audio Alarm:** Down hosts stand out with a smooth pulsing border/glow (**View > Pulse Down Alerts**) paired with a centralized repeating audio alarm (**Options > Sounds**, configurable interval from `1` to `3600` seconds, default `10s`). Silence the ongoing outage with **Ctrl+M** or the footer **Silence** button; the alarm automatically re-arms if another host goes down or all hosts recover.
-- **AppData Auto-Configuration & In-App XML Editor:** Automatically creates and safely writes `%APPDATA%\vmPing\vmPing.xml` (migrating legacy `%LOCALAPPDATA%\vmPing\vmPing.xml` when present, while keeping portable `vmPing.xml` next to `vmPing.exe`). Includes an **Options > Configuration** tab to edit raw XML directly, apply, reload, import/export backups, open the config folder, or restore defaults.
-- **Self-Contained Single-File Builds:** Includes [`build-windows.bat`](build-windows.bat) to produce a standalone `vmPing.exe` (`win-x64`, `win-x86`, or `win-arm64`) that requires no preinstalled .NET runtime, with optional embedded seed configuration (`vmPing\Configuration\vmPing.seed.xml`).
+- **AppData Auto-Configuration & In-App XML Editor:** Automatically creates and safely writes `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` (migrating legacy `%APPDATA%\vmPing\vmPing.xml` and `%LOCALAPPDATA%\vmPing\vmPing.xml` when present, while keeping portable `vmPing-Neo.xml` next to `vmPing-Neo.exe`). Includes an **Options > Configuration** tab to edit raw XML directly, apply, reload, import/export backups, open the config folder, or restore defaults.
+- **Self-Contained Single-File Builds:** Includes [`build-windows.bat`](build-windows.bat) to produce a standalone `vmPing-Neo.exe` (`win-x64`, `win-x86`, or `win-arm64`) that requires no preinstalled .NET runtime, with optional embedded seed configuration (`vmPing-Neo\Configuration\vmPing-Neo.seed.xml`).
 
 ## Core Features
 
@@ -28,7 +28,7 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 - **TCP Port Ping:** Continuously test TCP connectivity by entering `HOSTNAME:PORT` (for example, `WebserverA:80` or `10.0.0.1:443`).
 - **Built-In Network Tools:** Type `/` in an empty hostname field to switch between **Ping**, **DNS Lookup** (forward and reverse), and **Traceroute**, or launch **Flood Host** for stress testing.
 - **High Latency Detection:** Fixed threshold or dynamic baseline alerting via **Options > Monitoring**.
-- **Flexible Alerting & Logging:** Popup alerts, async SMTP email alerts (with SSL/TLS), audio alerts with intermittent down repeat, output logging, status-change logging (`vmPing-status.txt`), and filterable/exportable **Status History** (`F12`).
+- **Flexible Alerting & Logging:** Popup alerts, async SMTP email alerts (with SSL/TLS), audio alerts with intermittent down repeat, output logging, status-change logging (`vmPing-Neo-status.txt`), and filterable/exportable **Status History** (`F12`).
 - **Favorites & Aliases:** Organize hosts into grouped favorites with `# labels` and friendly display aliases.
 
 ## Keyboard Shortcuts
@@ -45,14 +45,14 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 | `F10` | Open Options |
 | `F12` | Open Status History |
 | `Ctrl + A` | Add a new host tile |
-| `Ctrl + N` | Open a new vmPing window |
+| `Ctrl + N` | Open a new vmPing-Neo window |
 | `Ctrl + T` | Open standalone Traceroute tool |
 | `Ctrl + F` | Open Flood Host tool |
 
 ## Command Line Usage
 
 ```text
-vmPing.exe [-i interval] [-w timeout] [-minimized] [-fullscreen] [<target_host>...] [<file_to_load>...]
+vmPing-Neo.exe [-i interval] [-w timeout] [-minimized] [-fullscreen] [<target_host>...] [<file_to_load>...]
 ```
 
 | Option | Description |
@@ -73,25 +73,25 @@ Options accept `-`, `--`, or `/` prefixes (for example, `-fullscreen`, `--fullsc
 
 ### Development Build
 ```powershell
-dotnet build vmPing\vmPing.csproj
+dotnet build vmPing-Neo\vmPing-Neo.csproj
 ```
 
 ### Self-Contained Single-File Release (No Runtime Required)
 Run [`build-windows.bat`](build-windows.bat) from the repository root:
 
 ```cmd
-build-windows.bat            REM Builds publish\win-x64\vmPing.exe (default)
+build-windows.bat            REM Builds publish\win-x64\vmPing-Neo.exe (default)
 build-windows.bat win-x86    REM Builds 32-bit executable
 build-windows.bat win-arm64  REM Builds ARM64 executable
 ```
 
-> **Optional seed configuration:** If you place a `vmPing.seed.xml` file at `vmPing\Configuration\vmPing.seed.xml` (git-ignored) before running `build-windows.bat`, it will be embedded as the default configuration used on first launch when no `vmPing.xml` exists yet.
+> **Optional seed configuration:** If you place a `vmPing-Neo.seed.xml` file at `vmPing-Neo\Configuration\vmPing-Neo.seed.xml` (git-ignored) before running `build-windows.bat`, it will be embedded as the default configuration used on first launch when no `vmPing-Neo.xml` exists yet.
 
 ## Configuration Storage
 
 vmPing-Neo resolves its configuration file in the following order:
-1. **Portable mode:** `vmPing.xml` in the same folder as `vmPing.exe` (if present).
-2. **Default mode:** `%APPDATA%\vmPing\vmPing.xml` (auto-created on startup; automatically migrates legacy `%LOCALAPPDATA%\vmPing\vmPing.xml` if found).
+1. **Portable mode:** `vmPing-Neo.xml` (or legacy `vmPing.xml`) in the same folder as `vmPing-Neo.exe` (if present).
+2. **Default mode:** `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` (auto-created on startup; automatically migrates legacy `%APPDATA%\vmPing\vmPing.xml` or `%LOCALAPPDATA%\vmPing\vmPing.xml` if found).
 
 You can inspect, edit, import, export, or reset the XML directly inside the app under **Options > Configuration**.
 

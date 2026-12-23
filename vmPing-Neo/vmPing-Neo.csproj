@@ -1,0 +1,42 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>vmPing</RootNamespace>
+    <AssemblyName>vmPing-Neo</AssemblyName>
+    <ApplicationIcon>vmPing-Neo.ico</ApplicationIcon>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="vmPing-Neo.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Properties\Strings.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Strings.resx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Properties\Strings.resx">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+      <LastGenOutput>Strings.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('Configuration\vmPing-Neo.seed.xml')">
+    <EmbeddedResource Include="Configuration\vmPing-Neo.seed.xml" LogicalName="vmPing-Neo.Configuration.seed.xml" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!Exists('Configuration\vmPing-Neo.seed.xml') And Exists('Configuration\vmPing.seed.xml')">
+    <EmbeddedResource Include="Configuration\vmPing.seed.xml" LogicalName="vmPing-Neo.Configuration.seed.xml" />
+  </ItemGroup>
+
+</Project>
