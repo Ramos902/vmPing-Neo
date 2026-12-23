@@ -10,16 +10,24 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 | :---: | :---: |
 | ![Classic vmPing](screenshots/vmPing-MainWindow02.png "Classic vmPing") | ![vmPing-Neo](screenshots/vmPing-Neo-MainWindow.png "vmPing-Neo") |
 
-<sub>*vmPing-Neo shown with 6 example hosts (ICMP + TCP `:443` + simulated down link), live 40-sample latency sparklines, pulsing outage highlight, top Zoom/Theme menus, and the Grafana-style bottom status summary bar.*</sub>
+<sub>*vmPing-Neo shown with 2 categories (`Banner + Accent Bar`), 6 fictitious hosts (ICMP + TCP `:443` + simulated offline link), host IP subtitles, live 40-sample latency sparklines, pulsing outage highlight, top Add category/Grid/Zoom/Theme menus, and the Grafana-style bottom status summary bar.*</sub>
+
+### Paged NOC Wallboard Mode (`HighContrast` Theme)
+
+![vmPing-Neo Paged NOC Wallboard](screenshots/vmPing-Neo-Paged-NOC.png "vmPing-Neo Paged NOC Wallboard")
+
+<sub>*Chart-only wallboard layout (`Ping log` hidden) with `Bold Title + Thick Line` category header, `1 Category per Page` (`Grid 3×2 · Cat`), expanded sparklines, and the bottom page rotation bar showing an active outage indicator dot on page 3.*</sub>
 
 ## Highlights in vmPing-Neo
 
-- **Modernized UI & Built-In Themes (.NET 10):** Migrated from .NET Framework 4.7.2 to `.NET 10` (`net10.0-windows7.0`) with modern card styling, live latency sparklines on each tile, and 7 built-in themes: `System`, `Light`, `Dark`, `NocSlate`, `Nord`, `Emerald`, and `HighContrast` (plus custom theme support).
-- **Auto-Responsive Cards & Full Screen NOC Mode (`F11`):** Borderless full screen mode covers the Windows taskbar and auto-hides the top menu bar (hover the top edge to reveal it, or start directly with `-fullscreen`). Cards automatically adapt their layout, typography, sparkline height, and compact counters (`↑ / ↓ / ✕`) to fit dense grids (e.g., 60+ hosts) without clipping names or statistics.
-- **Grafana-Style Bottom Status Bar:** Live telemetry footer optimized for vertical `9:16` and widescreen screens, displaying overall availability (`%` + `UP/Total` bar), `UP / DOWN / WARN / IDLE` counts, `AVG / MAX` latency, packet `LOSS %`, clickable last alert (opens Status History), live clock, and quick alarm silencing. Toggleable via **View > Status Summary Bar** or **Options > Appearance**.
-- **Global Responsive UI Zoom (`75%`–`180%`):** Scales hostnames, status badges, latency values, sparklines, statistics, buttons, and the bottom bar proportionally while keeping all tiles fitted inside the viewport. Adjust from the top **Zoom** menu (slider + `85%`, `100%`, `125%`, `150%` presets), **View > Zoom**, `Ctrl + Scroll`, keyboard shortcuts, or **Options > Appearance**.
+- **Modernized UI & Built-In Themes (.NET 10):** Migrated from .NET Framework 4.7.2 to `.NET 10` (`net10.0-windows7.0`) with modern card styling, live latency sparklines with horizontal gridlines, and 7 built-in themes: `System`, `Light`, `Dark`, `NocSlate`, `Nord`, `Emerald`, and `HighContrast` (plus custom theme support).
+- **Categories & Customizable Section Headers:** Group hosts into full-width sections using the toolbar **Add category** button, right-click **Add category above...**, `# Name` entries, or native `<category name="...">` XML blocks in favorites. Switch live between 3 header styles under **View > Category Style** or **Options > Appearance**: **Banner + Accent Bar**, **Bold Title + Thick Line**, and **Minimal (Thin Line)**, with hover actions to drag, add hosts, rename, or remove a category while keeping its hosts.
+- **Paged Grid Rotation & 1 Category per Page:** Click **Grid** in the top bar to pick columns and rows visually (`8×8` grid picker + `3×3`, `3×5`, `3×6`, `4×4`, and `Show all` presets) or enable **1 Category per Page** so each section gets its own clean page. Supports automatic timed page rotation (`PageRotationIntervalSeconds`), footer navigation (`◀ 1/3 · Category ▶` with pause/resume and per-page red outage dots), and automatic jump to the affected page when a host goes down (`IsJumpToDownPageEnabled`).
+- **Auto-Responsive Cards & Flexible Display Toggles:** Borderless Full Screen NOC mode (`F11`, auto-hiding top menu bar, or `-fullscreen`) paired with cards that adapt layout and typography for dense grids. Toggle **Host IP Subtitle** (`IsHostIpVisible`, shown at 75% scale below the alias), **Ping Log** (`IsPingLogVisible`, hide for chart-only wallboards), **Latency Chart** (`IsChartVisible`), and **Individual Start/Stop Buttons** (`IsIndividualStartStopVisible`, with right-click Start/Stop always available) from **View** or **Options > Appearance**.
+- **Grafana-Style Bottom Status Bar:** Live telemetry footer optimized for vertical `9:16` and widescreen screens, displaying overall availability (`%` + `UP/Total` bar), `UP / DOWN / WARN / IDLE` counts, `AVG / MAX` latency, packet `LOSS %`, clickable last alert (opens Status History), pagination controls, live clock, and quick alarm silencing. Toggleable via **View > Status Summary Bar** or **Options > Appearance**.
+- **Global Responsive UI Zoom (`75%`–`180%`):** Scales hostnames, category headers, status badges, latency values, sparklines, statistics, buttons, and the bottom bar proportionally while keeping all tiles fitted inside the viewport. Adjust from the top **Zoom** menu (slider + `85%`, `100%`, `125%`, `150%` presets), **View > Zoom**, `Ctrl + Scroll`, keyboard shortcuts, or **Options > Appearance**.
 - **Pulsing Outage Alerts & Intermittent Audio Alarm:** Down hosts stand out with a smooth pulsing border/glow (**View > Pulse Down Alerts**) paired with a centralized repeating audio alarm (**Options > Sounds**, configurable interval from `1` to `3600` seconds, default `10s`). Silence the ongoing outage with **Ctrl+M** or the footer **Silence** button; the alarm automatically re-arms if another host goes down or all hosts recover.
-- **AppData Auto-Configuration & In-App XML Editor:** Automatically creates and safely writes `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` (migrating legacy `%APPDATA%\vmPing\vmPing.xml` and `%LOCALAPPDATA%\vmPing\vmPing.xml` when present, while keeping portable `vmPing-Neo.xml` next to `vmPing-Neo.exe`). Includes an **Options > Configuration** tab to edit raw XML directly, apply, reload, import/export backups, open the config folder, or restore defaults.
+- **AppData Auto-Configuration & In-App XML Editor:** Automatically creates and safely writes `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` (migrating legacy `%APPDATA%\vmPing\vmPing.xml` and `%LOCALAPPDATA%\vmPing\vmPing.xml` when present, while keeping portable `vmPing-Neo.xml` or `vmPing.xml` next to `vmPing-Neo.exe`). Includes an **Options > Configuration** tab to edit raw XML directly, apply (auto-reloading the active favorite when its layout changes), reload, import/export backups, open the config folder, or restore defaults.
 - **Self-Contained Single-File Builds:** Includes [`build-windows.bat`](build-windows.bat) to produce a standalone `vmPing-Neo.exe` (`win-x64`, `win-x86`, or `win-arm64`) that requires no preinstalled .NET runtime, with optional embedded seed configuration (`vmPing-Neo\Configuration\vmPing-Neo.seed.xml`).
 
 ## Core Features
@@ -29,7 +37,7 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 - **Built-In Network Tools:** Type `/` in an empty hostname field to switch between **Ping**, **DNS Lookup** (forward and reverse), and **Traceroute**, or launch **Flood Host** for stress testing.
 - **High Latency Detection:** Fixed threshold or dynamic baseline alerting via **Options > Monitoring**.
 - **Flexible Alerting & Logging:** Popup alerts, async SMTP email alerts (with SSL/TLS), audio alerts with intermittent down repeat, output logging, status-change logging (`vmPing-Neo-status.txt`), and filterable/exportable **Status History** (`F12`).
-- **Favorites & Aliases:** Organize hosts into grouped favorites with `# labels` and friendly display aliases.
+- **Favorites, Categories & Aliases:** Organize hosts into grouped favorites with `<category name="...">` sections (or `# Category` labels) and friendly display aliases.
 
 ## Keyboard Shortcuts
 
@@ -40,10 +48,13 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 | `Ctrl + M` | Silence active repeating down alarm (re-arms on next outage) |
 | `Ctrl + +` / `Ctrl + -` / `Ctrl + 0` | Zoom In (`+10%`), Zoom Out (`-10%`), Reset Zoom (`100%`) |
 | `Ctrl + Mouse Wheel` | Fine-adjust UI Zoom (`5%` steps) |
+| `Page Down` / `Alt + Right` | Next page (when grid pagination or 1 Category per Page is active) |
+| `Page Up` / `Alt + Left` | Previous page (when grid pagination or 1 Category per Page is active) |
 | `F5` | Start / Stop all probes |
 | `F2` | Open Multi-Input window |
 | `F10` | Open Options |
 | `F12` | Open Status History |
+| `F1` | Open Help |
 | `Ctrl + A` | Add a new host tile |
 | `Ctrl + N` | Open a new vmPing-Neo window |
 | `Ctrl + T` | Open standalone Traceroute tool |
@@ -93,7 +104,26 @@ vmPing-Neo resolves its configuration file in the following order:
 1. **Portable mode:** `vmPing-Neo.xml` (or legacy `vmPing.xml`) in the same folder as `vmPing-Neo.exe` (if present).
 2. **Default mode:** `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` (auto-created on startup; automatically migrates legacy `%APPDATA%\vmPing\vmPing.xml` or `%LOCALAPPDATA%\vmPing\vmPing.xml` if found).
 
-You can inspect, edit, import, export, or reset the XML directly inside the app under **Options > Configuration**.
+You can inspect, edit, import, export, or reset the XML directly inside the app under **Options > Configuration**. Both `<vmping-neo>` (default for new files) and legacy `<vmping>` root elements are supported.
+
+### Organizing Favorites with `<category>` Blocks
+
+Favorites can group hosts using native `<category name="...">` elements (legacy `<host># Name</host>` entries remain fully compatible):
+
+```xml
+<favorite title="NOC Demo" columncount="3">
+  <category name="WAN &amp; DNS Resolvers">
+    <host>8.8.8.8</host>
+    <host>1.0.0.1</host>
+    <host>192.0.2.1</host>
+  </category>
+  <category name="Core Services">
+    <host>1.0.0.1:443</host>
+    <host>9.9.9.9</host>
+    <host>208.67.222.222</host>
+  </category>
+</favorite>
+```
 
 ## Additional Screenshots (Upstream Reference)
 
@@ -112,17 +142,27 @@ You can inspect, edit, import, export, or reset the XML directly inside the app 
 
 ### vmPing-Neo
 
+- **Full `vmPing-Neo` Branding & Seamless Legacy Migration:**
+  - Renamed solution (`vmPing-Neo.sln`), project (`vmPing-Neo\vmPing-Neo.csproj`), executable (`vmPing-Neo.exe`), icon, assembly metadata, window titles, dialogs, email alerts, and status log (`vmPing-Neo-status.txt`).
+  - Updated default configuration path to `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` with automatic migration from legacy `%APPDATA%\vmPing\vmPing.xml` / `%LOCALAPPDATA%\vmPing\vmPing.xml`, portable fallback (`vmPing-Neo.xml` or `vmPing.xml`), and compatibility with both `<vmping-neo>` and `<vmping>` XML roots.
+- **Categories, Customizable Header Styles & XML `<category>` Blocks:**
+  - Added full-width category section headers in `ProbeGrid` with toolbar **Add category**, right-click **Add category above...**, and header actions (drag, add host, rename, remove keeping hosts).
+  - Added 3 selectable category header styles (`Banner + Accent Bar`, `Bold Title + Thick Line`, `Minimal`) under **View > Category Style** and **Options > Appearance**, plus **1 Category per Page** mode (`CategoryHeaderStyle`, `IsOneCategoryPerPageEnabled`).
+  - Added native `<category name="...">` serialization/parsing for favorites in XML and automatic reload of the active favorite when applying XML edits in **Options > Configuration**.
+- **Paged Grid Rotation & Card Display Toggles:**
+  - Added visual `8×8` **Grid** selector with quick presets, rotating pages (`PageRows`, `IsPageRotationEnabled`, `PageRotationIntervalSeconds`), footer pagination controls with per-page outage dots, and automatic jump to the affected page on host down (`IsJumpToDownPageEnabled`).
+  - Added **Host IP Subtitle** (`IsHostIpVisible`), toggleable **Ping Log** (`IsPingLogVisible` for chart-only wallboards), toggleable **Individual Start/Stop Buttons** (`IsIndividualStartStopVisible` + right-click Start/Stop), balanced 50/50 chart/log split, and extra sparkline gridlines.
 - **Bottom Status Summary Bar & Global UI Zoom:**
   - Added Grafana-style bottom status summary bar with availability bar, `UP/DOWN/WARN/IDLE` chips, `AVG/MAX` latency, packet loss %, clickable last alert, live clock, and footer Silence Alarm button.
   - Added global responsive UI zoom (`75%`–`180%`) across cards, sparklines, and status bar via top **Zoom** menu, **View > Zoom**, `Ctrl+Scroll`, `Ctrl++`/`Ctrl+-`/`Ctrl+0`, and **Options > Appearance**.
-  - Persisted `IsStatusBarVisible` and `UiZoomPercent` in `vmPing.xml`.
+  - Persisted `IsStatusBarVisible` and `UiZoomPercent` in `vmPing-Neo.xml`.
 - **Full Screen Mode, Responsive Cards & Outage Alerts:**
   - Added borderless Full Screen mode (`F11`, `Esc`, **View > Full Screen**, `-fullscreen`) with auto-hiding top menu bar.
   - Rebuilt card layout with elastic height distribution and responsive hostname font scaling so statistics and long aliases do not clip on dense NOC grids.
   - Added pulsing visual highlight around down host tiles (`IsDownPulseAnimationEnabled`) and centralized repeating audio alarm (`IsAudioDownRepeatEnabled`, `AudioDownRepeatIntervalSeconds`) with quick silencing (`Ctrl+M`).
   - Added [`build-windows.bat`](build-windows.bat) for single-file self-contained Windows releases.
 - **AppData Auto-Configuration & Built-In XML Editor:**
-  - Auto-created `%APPDATA%\vmPing\vmPing.xml` on startup with automatic migration from `%LOCALAPPDATA%\vmPing\vmPing.xml` and optional embedded seed support.
+  - Auto-created `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` on startup with automatic migration from legacy `vmPing.xml` locations and optional embedded seed support.
   - Added **Options > Configuration** tab with live XML editor, apply/reload, import/export, open folder, and restore defaults.
 - **.NET 10 Migration & Visual Modernization:**
   - Migrated project to `.NET 10` (`net10.0-windows7.0`).
