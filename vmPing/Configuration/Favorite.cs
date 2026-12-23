@@ -13,6 +13,10 @@ namespace vmPing.Configuration
         private const string TitleAttribute = "title";
         private const string ColumnAttribute = "columncount";
         private const string GroupAttribute = "group";
+        private const string CategoryElement = "category";
+        private const string CategoryNameAttribute = "name";
+        private const string CategoryTitleAttribute = "title";
+        private const string HostElement = "host";
 
         public string Title { get; set; }
         public string Group { get; set; } = string.Empty;
@@ -291,16 +295,27 @@ namespace vmPing.Configuration
                     favorite.SetAttribute(GroupAttribute, group);
                 }
 
+                XmlElement currentCategory = null;
                 foreach (string hostname in hostnames)
                 {
-                    if (string.IsNullOrWhiteSpace(hostname))
+                    string trimmed = hostname?.Trim();
+                    if (string.IsNullOrEmpty(trimmed))
                     {
                         continue;
                     }
 
-                    XmlElement hostElement = xd.CreateElement("host");
-                    hostElement.InnerText = hostname;
-                    favorite.AppendChild(hostElement);
+                    if (TryGetCategoryName(trimmed, out string categoryName))
+                    {
+                        XmlElement categoryElement = xd.CreateElement(CategoryElement);
+                        categoryElement.SetAttribute(CategoryNameAttribute, categoryName);
+                        favorite.AppendChild(categoryElement);
+                        currentCategory = categoryElement;
+                        continue;
+                    }
+
+                    XmlElement hostElement = xd.CreateElement(HostElement);
+                    hostElement.InnerText = trimmed;
+                    (currentCategory ?? favorite).AppendChild(hostElement);
                 }
 
                 root.AppendChild(favorite);
@@ -378,20 +393,76 @@ namespace vmPing.Configuration
                 favorite.ColumnCount = columns;
             }
 
-            XmlNodeList hostNodes = node.SelectNodes("host");
-            if (hostNodes != null)
+            foreach (XmlNode child in node.ChildNodes)
             {
-                foreach (XmlNode hostNode in hostNodes)
+                if (child.NodeType != XmlNodeType.Element)
                 {
-                    string hostname = hostNode.InnerText?.Trim();
-                    if (!string.IsNullOrEmpty(hostname))
-                    {
-                        favorite.Hostnames.Add(hostname);
-                    }
+                    continue;
+                }
+
+                if (string.Equals(child.Name, HostElement, StringComparison.OrdinalIgnoreCase))
+                {
+                    AddHostFromNode(child, favorite.Hostnames);
+                }
+                else if (string.Equals(child.Name, CategoryElement, StringComparison.OrdinalIgnoreCase))
+                {
+                    AddCategoryFromNode(child, favorite.Hostnames);
                 }
             }
 
             return favorite;
+        }
+
+        private static bool TryGetCategoryName(string line, out string categoryName)
+        {
+            categoryName = null;
+            if (string.IsNullOrWhiteSpace(line) || !line.StartsWith("#"))
+            {
+                return false;
+            }
+
+            string normalized = line.Substring(1).Trim();
+            if (string.IsNullOrEmpty(normalized))
+            {
+                return false;
+            }
+
+            categoryName = normalized;
+            return true;
+        }
+
+        private static void AddHostFromNode(XmlNode hostNode, List<string> hostnames)
+        {
+            string hostname = hostNode.InnerText?.Trim();
+            if (!string.IsNullOrEmpty(hostname))
+            {
+                hostnames.Add(hostname);
+            }
+        }
+
+        private static void AddCategoryFromNode(XmlNode categoryNode, List<string> hostnames)
+        {
+            string rawName = (categoryNode.Attributes?[CategoryNameAttribute]?.Value
+                ?? categoryNode.Attributes?[CategoryTitleAttribute]?.Value)?.Trim();
+            if (!string.IsNullOrEmpty(rawName))
+            {
+                string categoryName = rawName.StartsWith("#")
+                    ? rawName.Substring(1).Trim()
+                    : rawName;
+                if (!string.IsNullOrEmpty(categoryName))
+                {
+                    hostnames.Add($"# {categoryName}");
+                }
+            }
+
+            foreach (XmlNode child in categoryNode.ChildNodes)
+            {
+                if (child.NodeType == XmlNodeType.Element
+                    && string.Equals(child.Name, HostElement, StringComparison.OrdinalIgnoreCase))
+                {
+                    AddHostFromNode(child, hostnames);
+                }
+            }
         }
 
         private static int CompareByGroupAndTitle(Favorite a, Favorite b)

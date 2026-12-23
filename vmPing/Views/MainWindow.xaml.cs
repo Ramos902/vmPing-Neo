@@ -2370,6 +2370,7 @@ namespace vmPing.Views
                 {
                     LoadFavorites();
                     LoadAliases();
+                    ReloadActiveFavoriteIfChanged();
                 }
                 RefreshGuiState();
                 RefreshProbeColors();
@@ -2479,6 +2480,31 @@ namespace vmPing.Views
             ColumnCount.Value = favorite.ColumnCount;
             RefreshPagination(animate: false);
             LoadedFavoriteTitle = favoriteTitle;
+        }
+
+        private void ReloadActiveFavoriteIfChanged()
+        {
+            if (string.IsNullOrWhiteSpace(LoadedFavoriteTitle) || !Favorite.TitleExists(LoadedFavoriteTitle))
+            {
+                return;
+            }
+
+            Favorite updatedFavorite = Favorite.Load(LoadedFavoriteTitle);
+            List<string> currentHostLines = _probes
+                .Select(p => p.HostLine?.Trim() ?? string.Empty)
+                .Where(line => line.Length > 0)
+                .ToList();
+
+            bool hostsChanged = !currentHostLines.SequenceEqual(updatedFavorite.Hostnames, StringComparer.Ordinal);
+            int targetColumns = updatedFavorite.ColumnCount > 0
+                ? Math.Max((int)ColumnCount.Minimum, Math.Min((int)ColumnCount.Maximum, updatedFavorite.ColumnCount))
+                : (int)ColumnCount.Value;
+            bool columnsChanged = (int)ColumnCount.Value != targetColumns;
+
+            if (hostsChanged || columnsChanged)
+            {
+                LoadFavorite(LoadedFavoriteTitle);
+            }
         }
 
         // The title of the loaded favorite, shown as the window title. Null if no favorite is loaded.
