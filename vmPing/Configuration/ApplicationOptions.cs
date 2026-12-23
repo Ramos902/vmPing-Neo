@@ -81,10 +81,17 @@ namespace vmPing.Configuration
         public static bool IsProbeSpacingEnabled { get; set; } = true;
         public static bool IsModernCardStyleEnabled { get; set; } = true;
         public static bool IsChartVisible { get; set; } = true;
+        public static bool IsPingLogVisible { get; set; } = true;
+        public static bool IsHostIpVisible { get; set; } = true;
         public static bool IsCompactModeEnabled { get; set; } = false;
         public static bool IsDownPulseAnimationEnabled { get; set; } = true;
         public static bool IsStatusBarVisible { get; set; } = true;
         public static int UiZoomPercent { get; set; } = 100;
+        public static bool IsIndividualStartStopVisible { get; set; } = false;
+        public static int PageRows { get; set; } = 0;
+        public static bool IsPageRotationEnabled { get; set; } = true;
+        public static int PageRotationIntervalSeconds { get; set; } = 15;
+        public static bool IsJumpToDownPageEnabled { get; set; } = true;
 
         static ApplicationOptions()
         {
@@ -157,10 +164,17 @@ namespace vmPing.Configuration
             IsProbeSpacingEnabled = true;
             IsModernCardStyleEnabled = true;
             IsChartVisible = true;
+            IsPingLogVisible = true;
+            IsHostIpVisible = true;
             IsCompactModeEnabled = false;
             IsDownPulseAnimationEnabled = true;
             IsStatusBarVisible = true;
             UiZoomPercent = 100;
+            IsIndividualStartStopVisible = false;
+            PageRows = 0;
+            IsPageRotationEnabled = true;
+            PageRotationIntervalSeconds = 15;
+            IsJumpToDownPageEnabled = true;
 
             UpdatePingOptions();
         }

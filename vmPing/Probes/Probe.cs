@@ -128,10 +128,29 @@ namespace vmPing.Probes
                 if (value != _hostname)
                 {
                     _hostname = value;
+                    _resolvedAddress = null;
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(IsComment));
                     OnPropertyChanged(nameof(CommentText));
+                    OnPropertyChanged(nameof(ResolvedAddress));
+                    OnPropertyChanged(nameof(DisplayIpSubtitle));
                     RefreshAlias();
+                }
+            }
+        }
+
+        // Last resolved IP address for this host (set on DNS lookup or ICMP/TCP reply).
+        private string _resolvedAddress;
+        public string ResolvedAddress
+        {
+            get => _resolvedAddress;
+            internal set
+            {
+                if (value != _resolvedAddress)
+                {
+                    _resolvedAddress = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(DisplayIpSubtitle));
                 }
             }
         }
@@ -152,6 +171,7 @@ namespace vmPing.Probes
                     _alias = value;
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(DisplayAlias));
+                    OnPropertyChanged(nameof(DisplayIpSubtitle));
                 }
             }
         }
@@ -169,6 +189,7 @@ namespace vmPing.Probes
                     _label = value;
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(DisplayAlias));
+                    OnPropertyChanged(nameof(DisplayIpSubtitle));
                 }
             }
         }
@@ -181,6 +202,70 @@ namespace vmPing.Probes
 
         // The name shown in place of the hostname: the label, else the alias. Empty if neither is set.
         public string DisplayAlias => !string.IsNullOrEmpty(Label) ? Label : Alias;
+
+        // Subtitle shown below the card title when "Host IP Below Title" is enabled:
+        // shows the IP (or hostname:port) under an alias, or the resolved IP under a DNS hostname.
+        public string DisplayIpSubtitle
+        {
+            get
+            {
+                if (IsComment || string.IsNullOrWhiteSpace(Hostname))
+                {
+                    return string.Empty;
+                }
+
+                string host = Hostname.Trim();
+                bool hasAlias = !string.IsNullOrWhiteSpace(DisplayAlias);
+                bool hasResolved = !string.IsNullOrWhiteSpace(ResolvedAddress);
+
+                if (hasResolved && !IsSameHostAddress(host, ResolvedAddress))
+                {
+                    string portSuffix = ExtractTcpPortSuffix(host);
+                    if (string.IsNullOrEmpty(portSuffix))
+                    {
+                        return ResolvedAddress;
+                    }
+
+                    return ResolvedAddress.Contains(':')
+                        ? $"[{ResolvedAddress}]{portSuffix}"
+                        : $"{ResolvedAddress}{portSuffix}";
+                }
+
+                return hasAlias ? host : string.Empty;
+            }
+        }
+
+        private static string ExtractTcpPortSuffix(string host)
+        {
+            if (string.IsNullOrEmpty(host) || !IsTcpPing(host))
+            {
+                return string.Empty;
+            }
+
+            int colonIndex = host.LastIndexOf(':');
+            return colonIndex > 0 ? host.Substring(colonIndex) : string.Empty;
+        }
+
+        private static bool IsSameHostAddress(string host, string resolvedAddress)
+        {
+            if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(resolvedAddress))
+            {
+                return false;
+            }
+
+            string normalizedHost = host.Trim();
+            if (IsTcpPing(normalizedHost))
+            {
+                int colonIndex = normalizedHost.LastIndexOf(':');
+                if (colonIndex > 0)
+                {
+                    normalizedHost = normalizedHost.Substring(0, colonIndex);
+                }
+            }
+
+            normalizedHost = normalizedHost.Trim('[', ']');
+            return string.Equals(normalizedHost, resolvedAddress.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
 
         private ProbeStatus _status = ProbeStatus.Inactive;
         public ProbeStatus Status

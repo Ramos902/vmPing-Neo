@@ -51,14 +51,17 @@ namespace vmPing.Probes
                 {
                     case UriHostNameType.IPv4:
                         ipVersion = AddressFamily.InterNetwork;
+                        ResolvedAddress = host;
                         break;
                     case UriHostNameType.IPv6:
                         ipVersion = AddressFamily.InterNetworkV6;
+                        ResolvedAddress = host;
                         break;
                     case UriHostNameType.Dns:
                         IPAddress[] ipAddresses = await Dns.GetHostAddressesAsync(host);
                         cancellationToken.ThrowIfCancellationRequested();
                         host = ipAddresses[0].ToString();
+                        ResolvedAddress = host;
                         ipVersion = ipAddresses[0].AddressFamily;
                         break;
                     default:

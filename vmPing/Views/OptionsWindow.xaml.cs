@@ -256,6 +256,13 @@ namespace vmPing.Views
             IsProbeSpacingEnabled.IsChecked = ApplicationOptions.IsProbeSpacingEnabled;
             IsDownPulseAnimationEnabled.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
             IsStatusBarVisible.IsChecked = ApplicationOptions.IsStatusBarVisible;
+            IsPingLogVisible.IsChecked = ApplicationOptions.IsPingLogVisible;
+            IsHostIpVisible.IsChecked = ApplicationOptions.IsHostIpVisible;
+            IsIndividualStartStopVisible.IsChecked = ApplicationOptions.IsIndividualStartStopVisible;
+            PageRowsBox.Text = Math.Clamp(ApplicationOptions.PageRows, 0, 10).ToString();
+            IsPageRotationEnabled.IsChecked = ApplicationOptions.IsPageRotationEnabled;
+            PageRotationIntervalBox.Text = Math.Clamp(ApplicationOptions.PageRotationIntervalSeconds, 3, 3600).ToString();
+            IsJumpToDownPageEnabled.IsChecked = ApplicationOptions.IsJumpToDownPageEnabled;
             int zoom = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180);
             UiZoomSlider.Value = zoom;
             UiZoomValueText.Text = $"{zoom}%";
@@ -363,7 +370,8 @@ namespace vmPing.Views
                 && ValidateEmailAlertOptions()
                 && ValidateAudioAlertOptions()
                 && ValidateLogOutputOptions()
-                && ValidateAdvancedOptions();
+                && ValidateAdvancedOptions()
+                && ValidateThemeOptions();
         }
 
         private static bool IsInRange(string text, int min, int max)
@@ -780,11 +788,34 @@ namespace vmPing.Views
             ApplicationOptions.IsAlwaysShowTrayIconEnabled = IsAlwaysShowTrayIconEnabled.IsChecked == true;
         }
 
+        private bool ValidateThemeOptions()
+        {
+            if (!IsInRange(PageRowsBox.Text, 0, 10))
+            {
+                ShowError("Please enter rows per page between 0 (all on 1 page) and 10.", AppearanceTab, PageRowsBox);
+                return false;
+            }
+            if (!IsInRange(PageRotationIntervalBox.Text, 3, 3600))
+            {
+                ShowError("Please enter a page rotation interval between 3 and 3,600 seconds.", AppearanceTab, PageRotationIntervalBox);
+                return false;
+            }
+
+            return true;
+        }
+
         private void SaveThemeOptions()
         {
             ApplicationOptions.IsProbeSpacingEnabled = IsProbeSpacingEnabled.IsChecked == true;
             ApplicationOptions.IsDownPulseAnimationEnabled = IsDownPulseAnimationEnabled.IsChecked == true;
             ApplicationOptions.IsStatusBarVisible = IsStatusBarVisible.IsChecked == true;
+            ApplicationOptions.IsPingLogVisible = IsPingLogVisible.IsChecked == true;
+            ApplicationOptions.IsHostIpVisible = IsHostIpVisible.IsChecked == true;
+            ApplicationOptions.IsIndividualStartStopVisible = IsIndividualStartStopVisible.IsChecked == true;
+            ApplicationOptions.PageRows = int.Parse(PageRowsBox.Text);
+            ApplicationOptions.IsPageRotationEnabled = IsPageRotationEnabled.IsChecked == true;
+            ApplicationOptions.PageRotationIntervalSeconds = int.Parse(PageRotationIntervalBox.Text);
+            ApplicationOptions.IsJumpToDownPageEnabled = IsJumpToDownPageEnabled.IsChecked == true;
             ApplicationOptions.UiZoomPercent = Math.Clamp((int)Math.Round(UiZoomSlider.Value), 75, 180);
             ApplicationOptions.CustomThemes = _themes.Where(t => !t.IsBuiltIn).ToList();
 

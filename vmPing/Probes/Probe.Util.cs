@@ -132,13 +132,15 @@ namespace vmPing.Probes
                 {
                     case UriHostNameType.IPv4:
                     case UriHostNameType.IPv6:
-                        // IP address was entered. No further action necessary.
+                        // IP address was entered. Record directly as resolved address.
+                        ResolvedAddress = host;
                         break;
                     case UriHostNameType.Dns:
                         IPAddress[] ipAddresses = await Dns.GetHostAddressesAsync(host);
                         token.ThrowIfCancellationRequested();
                         if (ipAddresses.Length > 0)
                         {
+                            ResolvedAddress = ipAddresses[0].ToString();
                             AddHistory($"    ({ipAddresses[0]})");
                         }
                         break;

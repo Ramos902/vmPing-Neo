@@ -407,10 +407,17 @@ namespace vmPing.Configuration
                 Node("IsProbeSpacingEnabled", ApplicationOptions.IsProbeSpacingEnabled),
                 Node("IsModernCardStyleEnabled", ApplicationOptions.IsModernCardStyleEnabled),
                 Node("IsChartVisible", ApplicationOptions.IsChartVisible),
+                Node("IsPingLogVisible", ApplicationOptions.IsPingLogVisible),
+                Node("IsHostIpVisible", ApplicationOptions.IsHostIpVisible),
                 Node("IsCompactModeEnabled", ApplicationOptions.IsCompactModeEnabled),
                 Node("IsDownPulseAnimationEnabled", ApplicationOptions.IsDownPulseAnimationEnabled),
                 Node("IsStatusBarVisible", ApplicationOptions.IsStatusBarVisible),
-                Node("UiZoomPercent", ApplicationOptions.UiZoomPercent)
+                Node("UiZoomPercent", ApplicationOptions.UiZoomPercent),
+                Node("IsIndividualStartStopVisible", ApplicationOptions.IsIndividualStartStopVisible),
+                Node("PageRows", ApplicationOptions.PageRows),
+                Node("IsPageRotationEnabled", ApplicationOptions.IsPageRotationEnabled),
+                Node("PageRotationIntervalSeconds", ApplicationOptions.PageRotationIntervalSeconds),
+                Node("IsJumpToDownPageEnabled", ApplicationOptions.IsJumpToDownPageEnabled)
             );
         }
 
@@ -687,10 +694,17 @@ namespace vmPing.Configuration
             ApplyBool("IsProbeSpacingEnabled", v => ApplicationOptions.IsProbeSpacingEnabled = v, options);
             ApplyBool("IsModernCardStyleEnabled", v => ApplicationOptions.IsModernCardStyleEnabled = v, options);
             ApplyBool("IsChartVisible", v => ApplicationOptions.IsChartVisible = v, options);
+            ApplyBool("IsPingLogVisible", v => ApplicationOptions.IsPingLogVisible = v, options);
+            ApplyBool("IsHostIpVisible", v => ApplicationOptions.IsHostIpVisible = v, options);
             ApplyBool("IsCompactModeEnabled", v => ApplicationOptions.IsCompactModeEnabled = v, options);
             ApplyBool("IsDownPulseAnimationEnabled", v => ApplicationOptions.IsDownPulseAnimationEnabled = v, options);
             ApplyBool("IsStatusBarVisible", v => ApplicationOptions.IsStatusBarVisible = v, options);
             ApplyInt("UiZoomPercent", 75, 180, v => ApplicationOptions.UiZoomPercent = v, options);
+            ApplyBool("IsIndividualStartStopVisible", v => ApplicationOptions.IsIndividualStartStopVisible = v, options);
+            ApplyInt("PageRows", 0, 10, v => ApplicationOptions.PageRows = v, options);
+            ApplyBool("IsPageRotationEnabled", v => ApplicationOptions.IsPageRotationEnabled = v, options);
+            ApplyInt("PageRotationIntervalSeconds", 3, 3600, v => ApplicationOptions.PageRotationIntervalSeconds = v, options);
+            ApplyBool("IsJumpToDownPageEnabled", v => ApplicationOptions.IsJumpToDownPageEnabled = v, options);
 
             // Loaded last, since a value that can't be decrypted stops the load with an error.
             if (options.TryGetValue("EmailUser", out string emailUser) && emailUser.Length > 0)

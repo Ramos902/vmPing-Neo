@@ -176,7 +176,7 @@ namespace vmPing.Controls
                 return;
             }
 
-            // Subtle midpoint grid line.
+            // Subtle horizontal reference grid lines (extra quartiles when chart is tall).
             Brush gridBrush = GridLineBrush ?? Brushes.Gray;
             Pen gridPen = new Pen(gridBrush, 1)
             {
@@ -185,6 +185,13 @@ namespace vmPing.Controls
             gridPen.Freeze();
             double midY = padTop + plotHeight * 0.5;
             dc.DrawLine(gridPen, new Point(padX, midY), new Point(width - padX, midY));
+            if (plotHeight >= 76)
+            {
+                double q1Y = padTop + plotHeight * 0.25;
+                double q3Y = padTop + plotHeight * 0.75;
+                dc.DrawLine(gridPen, new Point(padX, q1Y), new Point(width - padX, q1Y));
+                dc.DrawLine(gridPen, new Point(padX, q3Y), new Point(width - padX, q3Y));
+            }
 
             long[] samples = Statistics?.GetLatencySamplesSnapshot();
             if (samples == null || samples.Length == 0)

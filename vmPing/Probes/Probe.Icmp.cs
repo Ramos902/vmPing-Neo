@@ -47,6 +47,10 @@ namespace vmPing.Probes
 
                         if (reply.Status == IPStatus.Success)
                         {
+                            if (reply.Address != null)
+                            {
+                                ResolvedAddress = reply.Address.ToString();
+                            }
                             HandleReply(reply.RoundtripTime);
                         }
                         else

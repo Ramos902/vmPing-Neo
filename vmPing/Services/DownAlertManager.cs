@@ -27,6 +27,7 @@ namespace vmPing.Services
         private static long s_lastDownSoundTicks;
 
         public static event EventHandler StateChanged;
+        public static event EventHandler<Probe> ProbeWentDown;
 
         public static int DownCount
         {
@@ -75,6 +76,7 @@ namespace vmPing.Services
             }
 
             bool changed = false;
+            bool wentDown = false;
 
             lock (s_lock)
             {
@@ -85,6 +87,7 @@ namespace vmPing.Services
                         // A new host went down: clear any previous outage silence.
                         s_isSilenced = false;
                         changed = true;
+                        wentDown = true;
                     }
 
                     EnsureTimerStateLocked(resetInterval: false);
@@ -107,6 +110,11 @@ namespace vmPing.Services
             if (changed)
             {
                 RaiseStateChanged();
+            }
+
+            if (wentDown)
+            {
+                ProbeWentDown?.Invoke(null, probe);
             }
         }
 

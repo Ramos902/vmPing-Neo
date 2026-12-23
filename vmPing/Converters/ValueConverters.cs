@@ -273,6 +273,12 @@ namespace vmPing.Converters
                 zoomScale = Math.Clamp(z, 0.75, 1.8);
             }
 
+            bool isStartStopVisible = true;
+            if (values.Length >= 6 && values[5] is bool showBtn)
+            {
+                isStartStopVisible = showBtn;
+            }
+
             string displayAlias = values[2] as string;
             string hostLine = values[3] as string;
             string text = !string.IsNullOrWhiteSpace(displayAlias)
@@ -294,8 +300,10 @@ namespace vmPing.Converters
                 return Math.Round(maxSize * 2.0) / 2.0;
             }
 
-            // Reserve space for status glyph, probe type tag, button, and padding.
-            double chromeWidth = cardWidth > 300 ? 110.0 : 62.0;
+            // Reserve space for status glyph, probe type tag, optional button, and padding.
+            double chromeWidth = isStartStopVisible
+                ? (cardWidth > 300 ? 110.0 : 62.0)
+                : 32.0;
             double availableTextWidth = Math.Max(40.0, cardWidth - chromeWidth);
 
             // Estimate average glyph width (~0.60em for SemiBold Segoe UI).
@@ -315,6 +323,31 @@ namespace vmPing.Converters
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
         {
             return null;
+        }
+    }
+
+    public class ScaleDoubleConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (!(value is double size) || double.IsNaN(size) || size <= 0)
+            {
+                return 11.0;
+            }
+
+            double factor = 0.75;
+            if (parameter is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && parsed > 0)
+            {
+                factor = parsed;
+            }
+
+            double scaled = Math.Max(8.5, size * factor);
+            return Math.Round(scaled * 2.0) / 2.0;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return Binding.DoNothing;
         }
     }
 

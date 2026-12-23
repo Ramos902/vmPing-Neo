@@ -1074,6 +1074,80 @@
                                 Show a Grafana-style NOC telemetry bar at the bottom with uptime %, UP/DOWN counts, average latency, packet loss, latest alert, silence alarm button, and live clock.
                             </Label>
                         </DockPanel>
+                        <!-- Ping history log on cards -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsPingLogVisible"
+                                      Content="Show ping history log on cards"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Ping history log">
+                                Turn this off to hide the scrolling ping reply lines inside each card and let the latency chart expand to fill the card.
+                            </Label>
+                        </DockPanel>
+                        <!-- Host IP address below card title -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsHostIpVisible"
+                                      Content="Show host IP address below card title"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Host IP below title">
+                                Display the host IP address right underneath the card title (alias or DNS hostname).
+                            </Label>
+                        </DockPanel>
+                        <!-- Individual Start/Stop button on each card -->
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,10,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsIndividualStartStopVisible"
+                                      Content="Show individual Start/Stop buttons on cards"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Individual Start/Stop buttons">
+                                Turn this off to hide the Ping/Stop button on each card and give hostnames more room. You can still Start/Stop any single host from its right-click menu or press Enter on a new card.
+                            </Label>
+                        </DockPanel>
+
+                        <!-- Grid & Rotating Pages -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Grid &amp; rotating pages"
+                                   Margin="0,18,0,6"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="0,2,0,8">
+                            <TextBlock Text="Rows per page:"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+                            <TextBox Name="PageRowsBox"
+                                     Width="56"
+                                     MaxLength="2"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                            <TextBlock Text="(0 = all hosts on 1 page, 1–10 = paged)"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,8">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsPageRotationEnabled"
+                                      Content="Auto-rotate pages every"
+                                      VerticalAlignment="Center"/>
+                            <TextBox DockPanel.Dock="Left"
+                                     Name="PageRotationIntervalBox"
+                                     Width="56"
+                                     MaxLength="4"
+                                     Margin="8,0,6,0"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="seconds"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"/>
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,0">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsJumpToDownPageEnabled"
+                                      Content="Jump to page automatically when a host goes down"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="Jump to page on Down">
+                                When paged view is active, immediately switch to the page containing any host that transitions to Offline. All hidden pages continue pinging in the background.
+                            </Label>
+                        </DockPanel>
 
                         <!-- Display Zoom -->
                         <TextBlock DockPanel.Dock="Top"

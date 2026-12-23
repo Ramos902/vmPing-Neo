@@ -7,6 +7,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using vmPing.Configuration;
 using vmPing.Interop;
@@ -18,7 +20,10 @@ namespace vmPing.Views
 {
     public partial class MainWindow : Window
     {
+        private const int GridMatrixSize = 8;
+
         private readonly ObservableCollection<Probe> _probes = new ObservableCollection<Probe>();
+        private readonly ObservableCollection<Probe> _visibleProbes = new ObservableCollection<Probe>();
         private System.Windows.Forms.NotifyIcon _notifyIcon;
         private bool _isHiddenToTray;
         private TextBox _probeTypeMenuHostname;
@@ -32,7 +37,15 @@ namespace vmPing.Views
         private ResizeMode _preFullScreenResizeMode;
         private Rect _preFullScreenBounds;
         private bool _isUpdatingZoomSlider;
+        private bool _isUpdatingGridControls;
         private readonly DispatcherTimer _statusBarTimer;
+        private readonly DispatcherTimer _pageRotationTimer;
+        private readonly Border[,] _gridMatrixCells = new Border[GridMatrixSize, GridMatrixSize];
+        private int _currentPageIndex;
+        private int _totalPages = 1;
+        private bool _isRotationPausedByUser;
+        private int _hoverGridCols;
+        private int _hoverGridRows;
 
         public static readonly DependencyProperty IsDownPulseEnabledProperty =
             DependencyProperty.Register(
@@ -60,6 +73,32 @@ namespace vmPing.Views
             set => SetValue(UiZoomScaleProperty, value);
         }
 
+        public static readonly DependencyProperty IsIndividualStartStopVisibleProperty =
+            DependencyProperty.Register(
+                nameof(IsIndividualStartStopVisible),
+                typeof(bool),
+                typeof(MainWindow),
+                new PropertyMetadata(false));
+
+        public bool IsIndividualStartStopVisible
+        {
+            get => (bool)GetValue(IsIndividualStartStopVisibleProperty);
+            set => SetValue(IsIndividualStartStopVisibleProperty, value);
+        }
+
+        public static readonly DependencyProperty PageGridRowsProperty =
+            DependencyProperty.Register(
+                nameof(PageGridRows),
+                typeof(int),
+                typeof(MainWindow),
+                new PropertyMetadata(0));
+
+        public int PageGridRows
+        {
+            get => (int)GetValue(PageGridRowsProperty);
+            set => SetValue(PageGridRowsProperty, value);
+        }
+
         public static readonly RoutedCommand OptionsCommand = new RoutedCommand();
         public static readonly RoutedCommand StartStopCommand = new RoutedCommand();
         public static readonly RoutedCommand HelpCommand = new RoutedCommand();
@@ -74,10 +113,14 @@ namespace vmPing.Views
         public static readonly RoutedCommand ZoomInCommand = new RoutedCommand();
         public static readonly RoutedCommand ZoomOutCommand = new RoutedCommand();
         public static readonly RoutedCommand ZoomResetCommand = new RoutedCommand();
+        public static readonly RoutedCommand NextPageCommand = new RoutedCommand();
+        public static readonly RoutedCommand PrevPageCommand = new RoutedCommand();
+        public static readonly RoutedCommand TogglePageRotationCommand = new RoutedCommand();
 
         public MainWindow()
         {
             InitializeComponent();
+            InitializeGridMatrix();
             ThemeManager.RegisterWindow(this);
             ThemeManager.ThemeChanged += (sender, e) =>
             {
@@ -85,9 +128,12 @@ namespace vmPing.Views
                 RefreshProbeSpacing();
                 RefreshQuickThemeMenu();
                 RefreshAlarmMenu();
+                RefreshGridPanelVisuals();
+                RefreshPaginationStatusBar();
                 RefreshNocStatusBar();
             };
             DownAlertManager.StateChanged += DownAlertManager_StateChanged;
+            DownAlertManager.ProbeWentDown += DownAlertManager_ProbeWentDown;
             ProbeTypeMenu.CustomPopupPlacementCallback = PlaceProbeTypeMenu;
 
             _statusBarTimer = new DispatcherTimer
@@ -95,6 +141,12 @@ namespace vmPing.Views
                 Interval = TimeSpan.FromSeconds(1)
             };
             _statusBarTimer.Tick += (sender, e) => RefreshNocStatusBar();
+
+            _pageRotationTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(15)
+            };
+            _pageRotationTimer.Tick += PageRotationTimer_Tick;
 
             InitializeApplication();
             _statusBarTimer.Start();
@@ -119,8 +171,8 @@ namespace vmPing.Views
             }
             RefreshGuiState();
 
-            // Set items source for main GUI ItemsControl.
-            ProbeItemsControl.ItemsSource = _probes;
+            // Set items source for main GUI ItemsControl (shows either all probes or the active page).
+            ProbeItemsControl.ItemsSource = _visibleProbes;
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -256,11 +308,15 @@ namespace vmPing.Views
         {
             ToggleFullScreenMenu.IsChecked = _isFullScreen;
             ToggleChartsMenu.IsChecked = ApplicationOptions.IsChartVisible;
+            TogglePingLogMenu.IsChecked = ApplicationOptions.IsPingLogVisible;
+            ToggleHostIpMenu.IsChecked = ApplicationOptions.IsHostIpVisible;
             ToggleCompactMenu.IsChecked = ApplicationOptions.IsCompactModeEnabled;
             ToggleModernCardsMenu.IsChecked = ApplicationOptions.IsModernCardStyleEnabled;
             ToggleDownPulseMenu.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
             ToggleStatusBarMenu.IsChecked = ApplicationOptions.IsStatusBarVisible;
+            ToggleIndividualStartStopMenu.IsChecked = ApplicationOptions.IsIndividualStartStopVisible;
             IsDownPulseEnabled = ApplicationOptions.IsDownPulseAnimationEnabled;
+            IsIndividualStartStopVisible = ApplicationOptions.IsIndividualStartStopVisible;
 
             int zoomPercent = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180);
             ApplicationOptions.UiZoomPercent = zoomPercent;
@@ -294,7 +350,7 @@ namespace vmPing.Views
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-            RefreshResponsiveCardLayout();
+            RefreshPagination(animate: false);
         }
 
         private void ProbeItemsControl_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -321,11 +377,13 @@ namespace vmPing.Views
                 return;
             }
 
-            int count = Math.Max(1, _probes.Count);
+            int count = Math.Max(1, _visibleProbes.Count);
             int columns = ColumnCount?.Tag is int tagCols && tagCols > 0
                 ? tagCols
                 : Math.Max(1, Math.Min(count, (int)(ColumnCount?.Value ?? 2)));
-            int rows = Math.Max(1, (count + columns - 1) / columns);
+            int rows = PageGridRows > 0
+                ? PageGridRows
+                : Math.Max(1, (count + columns - 1) / columns);
 
             double availableWidth = ProbeItemsControl.ActualWidth;
             double availableHeight = ProbeItemsControl.ActualHeight;
@@ -341,13 +399,15 @@ namespace vmPing.Views
 
             bool isCompact = ApplicationOptions.IsCompactModeEnabled;
             bool chartsEnabled = ApplicationOptions.IsChartVisible;
+            bool pingLogEnabled = ApplicationOptions.IsPingLogVisible;
+            bool hostIpEnabled = ApplicationOptions.IsHostIpVisible;
             double zoom = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180) / 100.0;
             double effectiveCellHeight = cellHeight / Math.Max(1.0, zoom * 0.85);
 
-            // Show the full scrolling ping log only when cards have enough room for header + chart + log + stats + footer.
-            bool showPingLog = !chartsEnabled
+            // Show the full scrolling ping log only when enabled in View and cards have enough room.
+            bool showPingLog = pingLogEnabled && (!chartsEnabled
                 ? effectiveCellHeight >= 105
-                : effectiveCellHeight >= (isCompact ? 148 : 162);
+                : effectiveCellHeight >= (isCompact ? 148 : 162));
 
             // Auto-hide the chart only when the card is too short to fit header + chart + stats + footer cleanly.
             bool showChart = chartsEnabled && effectiveCellHeight >= 74;
@@ -386,17 +446,31 @@ namespace vmPing.Views
             Resources["Probe.ToolFontSize"] = Math.Round(ApplicationOptions.ToolFontSize * zoom * 2.0) / 2.0;
 
             // When the ping log is hidden, let the sparkline span both middle rows and stretch smoothly to fit.
+            // When the card is reasonably tall and both chart + ping log are visible, split the middle area 50/50.
+            bool splitChartAndLogHalf = showChart && showPingLog && effectiveCellHeight >= 195;
+
             if (showChart && !showPingLog)
             {
                 Resources["Probe.ChartRowSpan"] = 2;
+                Resources["Probe.ChartRowHeight"] = GridLength.Auto;
                 Resources["Probe.ChartHeight"] = double.NaN;
                 Resources["Probe.SparklineMargin"] = isUltraDense
                     ? new Thickness(5, 0, 5, 1)
-                    : new Thickness(6, 1, 6, 2);
+                    : (isDense ? new Thickness(6, 1, 6, 2) : new Thickness(8, 2, 8, 5));
+            }
+            else if (splitChartAndLogHalf)
+            {
+                Resources["Probe.ChartRowSpan"] = 1;
+                Resources["Probe.ChartRowHeight"] = new GridLength(1, GridUnitType.Star);
+                Resources["Probe.ChartHeight"] = double.NaN;
+                Resources["Probe.SparklineMargin"] = isCompact
+                    ? new Thickness(6, 0, 6, 3)
+                    : new Thickness(8, 0, 8, 5);
             }
             else
             {
                 Resources["Probe.ChartRowSpan"] = 1;
+                Resources["Probe.ChartRowHeight"] = GridLength.Auto;
                 Resources["Probe.ChartHeight"] = isCompact ? 28.0 : 42.0;
                 Resources["Probe.SparklineMargin"] = isCompact
                     ? new Thickness(6, 0, 6, 2)
@@ -421,6 +495,7 @@ namespace vmPing.Views
                 ? new Thickness(0, 2, 0, 2)
                 : (isDense ? new Thickness(0, 3, 0, 3) : new Thickness(0, 5, 0, 5));
             Resources["Probe.FooterGlyphSize"] = Math.Clamp(Math.Round(baseFooterGlyph * zoom, 1), 10.0, 22.0);
+            Resources["Probe.IpSubtitleVisibility"] = hostIpEnabled ? Visibility.Visible : Visibility.Collapsed;
 
             // Scale Grafana-style bottom status bar typography harmoniously with zoom.
             double barZoom = Math.Clamp(zoom, 0.85, 1.45);
@@ -580,6 +655,20 @@ namespace vmPing.Views
             TrySaveVisualPreferences();
         }
 
+        private void TogglePingLog_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsPingLogVisible = TogglePingLogMenu.IsChecked;
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
+        private void ToggleHostIp_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsHostIpVisible = ToggleHostIpMenu.IsChecked;
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
         private void ToggleCompact_Click(object sender, RoutedEventArgs e)
         {
             ApplicationOptions.IsCompactModeEnabled = ToggleCompactMenu.IsChecked;
@@ -609,6 +698,608 @@ namespace vmPing.Views
             RefreshViewModes();
             RefreshNocStatusBar();
             TrySaveVisualPreferences();
+        }
+
+        private void ToggleIndividualStartStop_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsIndividualStartStopVisible = ToggleIndividualStartStopMenu.IsChecked;
+            RefreshViewModes();
+            TrySaveVisualPreferences();
+        }
+
+        private bool IsPagedMode => ApplicationOptions.PageRows > 0;
+
+        private int GetConfiguredColumns()
+        {
+            int cols = ColumnCount != null ? (int)Math.Round(ColumnCount.Value) : ApplicationOptions.InitialColumnCount;
+            return Math.Clamp(cols, 1, 10);
+        }
+
+        private int GetPageSize()
+        {
+            if (!IsPagedMode)
+            {
+                return Math.Max(1, _probes.Count);
+            }
+
+            return Math.Max(1, GetConfiguredColumns() * Math.Clamp(ApplicationOptions.PageRows, 1, 10));
+        }
+
+        private void InitializeGridMatrix()
+        {
+            if (GridMatrixPanel == null)
+            {
+                return;
+            }
+
+            GridMatrixPanel.Children.Clear();
+            for (int r = 1; r <= GridMatrixSize; r++)
+            {
+                for (int c = 1; c <= GridMatrixSize; c++)
+                {
+                    int cols = c;
+                    int rows = r;
+                    Border cell = new Border
+                    {
+                        Height = 20,
+                        Margin = new Thickness(1.5),
+                        CornerRadius = new CornerRadius(3),
+                        BorderThickness = new Thickness(1),
+                        Cursor = Cursors.Hand,
+                        Tag = Tuple.Create(cols, rows)
+                    };
+                    cell.MouseEnter += (s, e) =>
+                    {
+                        _hoverGridCols = cols;
+                        _hoverGridRows = rows;
+                        RefreshGridMatrixHighlight();
+                    };
+                    cell.MouseLeftButtonUp += (s, e) =>
+                    {
+                        ApplyGridSelection(cols, rows, closeMenu: true);
+                        e.Handled = true;
+                    };
+                    _gridMatrixCells[r - 1, c - 1] = cell;
+                    GridMatrixPanel.Children.Add(cell);
+                }
+            }
+        }
+
+        private void GridMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            _hoverGridCols = 0;
+            _hoverGridRows = 0;
+            RefreshGridPanelVisuals();
+        }
+
+        private void GridMatrixPanel_MouseLeave(object sender, MouseEventArgs e)
+        {
+            _hoverGridCols = 0;
+            _hoverGridRows = 0;
+            RefreshGridMatrixHighlight();
+        }
+
+        private void ApplyGridSelection(int cols, int rows, bool closeMenu)
+        {
+            int clampedCols = Math.Clamp(cols, 1, 10);
+            int clampedRows = Math.Clamp(rows, 0, 10);
+
+            _isUpdatingGridControls = true;
+            try
+            {
+                if (ColumnCount != null)
+                {
+                    ColumnCount.Value = clampedCols;
+                }
+            }
+            finally
+            {
+                _isUpdatingGridControls = false;
+            }
+
+            ApplicationOptions.InitialColumnCount = clampedCols;
+            ApplicationOptions.PageRows = clampedRows;
+            _currentPageIndex = 0;
+            _isRotationPausedByUser = false;
+
+            RefreshPagination(animate: false);
+            TrySaveVisualPreferences();
+
+            if (closeMenu && GridMenu != null)
+            {
+                GridMenu.IsSubmenuOpen = false;
+            }
+        }
+
+        private void GridAllOnOne_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyGridSelection(GetConfiguredColumns(), 0, closeMenu: true);
+        }
+
+        private void GridPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string tag)
+            {
+                string[] parts = tag.Split('x');
+                if (parts.Length == 2
+                    && int.TryParse(parts[0], out int cols)
+                    && int.TryParse(parts[1], out int rows))
+                {
+                    ApplyGridSelection(cols, rows, closeMenu: true);
+                }
+            }
+        }
+
+        private void GridAutoRotate_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingGridControls)
+            {
+                return;
+            }
+
+            ApplicationOptions.IsPageRotationEnabled = GridAutoRotateCheckBox.IsChecked == true;
+            _isRotationPausedByUser = false;
+            UpdatePageRotationTimer();
+            RefreshPaginationStatusBar();
+            TrySaveVisualPreferences();
+        }
+
+        private void GridRotationPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string tag && int.TryParse(tag, out int seconds))
+            {
+                ApplicationOptions.PageRotationIntervalSeconds = Math.Clamp(seconds, 3, 3600);
+                ApplicationOptions.IsPageRotationEnabled = true;
+                _isRotationPausedByUser = false;
+                UpdatePageRotationTimer();
+                RefreshGridPanelVisuals();
+                RefreshPaginationStatusBar();
+                TrySaveVisualPreferences();
+            }
+        }
+
+        private void GridJumpToDown_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingGridControls)
+            {
+                return;
+            }
+
+            ApplicationOptions.IsJumpToDownPageEnabled = GridJumpToDownCheckBox.IsChecked == true;
+            TrySaveVisualPreferences();
+        }
+
+        private void RefreshGridPanelVisuals()
+        {
+            int cols = GetConfiguredColumns();
+            int rows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
+
+            if (GridMenuHeaderText != null)
+            {
+                GridMenuHeaderText.Text = rows > 0
+                    ? $"Grid ({cols}×{rows})"
+                    : $"Grid ({cols})";
+            }
+
+            _isUpdatingGridControls = true;
+            try
+            {
+                if (GridAutoRotateCheckBox != null)
+                {
+                    GridAutoRotateCheckBox.IsChecked = ApplicationOptions.IsPageRotationEnabled;
+                    GridAutoRotateCheckBox.Content = $"Auto-rotate pages ({ApplicationOptions.PageRotationIntervalSeconds}s)";
+                }
+                if (GridJumpToDownCheckBox != null)
+                {
+                    GridJumpToDownCheckBox.IsChecked = ApplicationOptions.IsJumpToDownPageEnabled;
+                }
+            }
+            finally
+            {
+                _isUpdatingGridControls = false;
+            }
+
+            RefreshGridMatrixHighlight();
+        }
+
+        private void RefreshGridMatrixHighlight()
+        {
+            if (GridMatrixPanel == null || _gridMatrixCells[0, 0] == null)
+            {
+                return;
+            }
+
+            int activeCols = GetConfiguredColumns();
+            int activeRows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
+            bool isHovering = _hoverGridCols > 0 && _hoverGridRows > 0;
+
+            int previewCols = isHovering ? _hoverGridCols : activeCols;
+            int previewRows = isHovering ? _hoverGridRows : activeRows;
+
+            Brush accentBrush = (Brush)FindResource("Theme.Accent");
+            Brush cardBorder = (Brush)FindResource("Theme.Card.Border");
+            Brush panelBg = (Brush)FindResource("Theme.Panel.Background");
+            Brush upBadgeBg = (Brush)FindResource("Theme.Status.Badge.Up.Background");
+
+            for (int r = 1; r <= GridMatrixSize; r++)
+            {
+                for (int c = 1; c <= GridMatrixSize; c++)
+                {
+                    Border cell = _gridMatrixCells[r - 1, c - 1];
+                    bool inHover = isHovering && c <= _hoverGridCols && r <= _hoverGridRows;
+                    bool inActive = activeRows > 0 && c <= activeCols && r <= activeRows;
+
+                    if (inHover)
+                    {
+                        cell.Background = accentBrush;
+                        cell.BorderBrush = accentBrush;
+                        cell.Opacity = 0.88;
+                    }
+                    else if (inActive)
+                    {
+                        cell.Background = upBadgeBg;
+                        cell.BorderBrush = accentBrush;
+                        cell.Opacity = 1.0;
+                    }
+                    else
+                    {
+                        cell.Background = panelBg;
+                        cell.BorderBrush = cardBorder;
+                        cell.Opacity = 0.85;
+                    }
+                }
+            }
+
+            if (GridMatrixPreviewText != null)
+            {
+                if (previewRows <= 0)
+                {
+                    GridMatrixPreviewText.Text = $"{previewCols} cols · All on 1 page";
+                }
+                else
+                {
+                    int perPage = previewCols * previewRows;
+                    int pages = Math.Max(1, (_probes.Count + perPage - 1) / perPage);
+                    GridMatrixPreviewText.Text = $"{previewCols}×{previewRows} · {perPage}/pág ({pages}p)";
+                }
+            }
+        }
+
+        private void RefreshPagination(bool animate, int direction = 0)
+        {
+            int configuredCols = GetConfiguredColumns();
+            int configuredRows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
+
+            if (configuredRows > 0 && _probes.Count > 0)
+            {
+                int pageSize = Math.Max(1, configuredCols * configuredRows);
+                _totalPages = Math.Max(1, (_probes.Count + pageSize - 1) / pageSize);
+                _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
+
+                // Keep uniform card sizes across all pages (including a partially filled last page).
+                ColumnCount.Tag = _totalPages > 1
+                    ? configuredCols
+                    : Math.Min(configuredCols, Math.Max(1, _probes.Count));
+                PageGridRows = _totalPages > 1 ? configuredRows : 0;
+            }
+            else
+            {
+                _totalPages = 1;
+                _currentPageIndex = 0;
+                ColumnCount.Tag = configuredCols > _probes.Count
+                    ? _probes.Count
+                    : configuredCols;
+                PageGridRows = 0;
+            }
+
+            SyncVisibleProbes(animate, direction);
+            UpdatePageRotationTimer();
+            RefreshGridPanelVisuals();
+            RefreshPaginationStatusBar();
+            RefreshResponsiveCardLayout();
+        }
+
+        private void SyncVisibleProbes(bool animate, int direction)
+        {
+            int startIndex = 0;
+            int takeCount = _probes.Count;
+
+            if (IsPagedMode && _totalPages > 1)
+            {
+                int pageSize = GetPageSize();
+                startIndex = _currentPageIndex * pageSize;
+                takeCount = Math.Min(pageSize, Math.Max(0, _probes.Count - startIndex));
+            }
+
+            bool differs = _visibleProbes.Count != takeCount;
+            if (!differs)
+            {
+                for (int i = 0; i < takeCount; i++)
+                {
+                    if (!ReferenceEquals(_visibleProbes[i], _probes[startIndex + i]))
+                    {
+                        differs = true;
+                        break;
+                    }
+                }
+            }
+
+            if (differs)
+            {
+                _visibleProbes.Clear();
+                for (int i = 0; i < takeCount; i++)
+                {
+                    _visibleProbes.Add(_probes[startIndex + i]);
+                }
+
+                if (animate && direction != 0 && ProbePageTranslateTransform != null)
+                {
+                    AnimateLateralPageSlide(direction);
+                }
+            }
+        }
+
+        private void AnimateLateralPageSlide(int direction)
+        {
+            double startX = direction > 0 ? 52.0 : -52.0;
+            DoubleAnimation slide = new DoubleAnimation
+            {
+                From = startX,
+                To = 0.0,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            DoubleAnimation fade = new DoubleAnimation
+            {
+                From = 0.72,
+                To = 1.0,
+                Duration = TimeSpan.FromMilliseconds(180),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+
+            ProbePageTranslateTransform.BeginAnimation(TranslateTransform.XProperty, slide);
+            ProbeItemsControl.BeginAnimation(OpacityProperty, fade);
+        }
+
+        private void GoToPage(int targetPage, int direction, bool resetTimer)
+        {
+            if (_totalPages <= 1)
+            {
+                return;
+            }
+
+            int wrapped = ((targetPage % _totalPages) + _totalPages) % _totalPages;
+            if (wrapped == _currentPageIndex)
+            {
+                return;
+            }
+
+            _currentPageIndex = wrapped;
+            SyncVisibleProbes(animate: true, direction: direction);
+            RefreshPaginationStatusBar();
+            RefreshResponsiveCardLayout();
+
+            if (resetTimer && _pageRotationTimer.IsEnabled)
+            {
+                _pageRotationTimer.Stop();
+                _pageRotationTimer.Start();
+            }
+        }
+
+        private void UpdatePageRotationTimer()
+        {
+            if (_pageRotationTimer == null)
+            {
+                return;
+            }
+
+            int intervalSec = Math.Clamp(ApplicationOptions.PageRotationIntervalSeconds, 3, 3600);
+            TimeSpan interval = TimeSpan.FromSeconds(intervalSec);
+            if (_pageRotationTimer.Interval != interval)
+            {
+                _pageRotationTimer.Interval = interval;
+            }
+
+            bool shouldRun = IsPagedMode
+                && _totalPages > 1
+                && ApplicationOptions.IsPageRotationEnabled
+                && !_isRotationPausedByUser;
+
+            if (shouldRun)
+            {
+                if (!_pageRotationTimer.IsEnabled)
+                {
+                    _pageRotationTimer.Start();
+                }
+            }
+            else
+            {
+                if (_pageRotationTimer.IsEnabled)
+                {
+                    _pageRotationTimer.Stop();
+                }
+            }
+        }
+
+        private void PageRotationTimer_Tick(object sender, EventArgs e)
+        {
+            // Pause briefly if the user is dragging a card or choosing a grid layout.
+            if (_draggedProbe != null || (GridMenu != null && GridMenu.IsSubmenuOpen))
+            {
+                return;
+            }
+
+            if (IsPagedMode && _totalPages > 1)
+            {
+                GoToPage(_currentPageIndex + 1, direction: 1, resetTimer: false);
+            }
+        }
+
+        private int CountDownOnPage(int pageIndex)
+        {
+            int pageSize = GetPageSize();
+            int start = pageIndex * pageSize;
+            int end = Math.Min(_probes.Count, start + pageSize);
+            int down = 0;
+
+            for (int i = start; i < end; i++)
+            {
+                Probe p = _probes[i];
+                if (p != null && !p.IsComment && (p.Status == ProbeStatus.Down || p.Status == ProbeStatus.Error))
+                {
+                    down++;
+                }
+            }
+
+            return down;
+        }
+
+        private void RefreshPaginationStatusBar()
+        {
+            if (StatusBarPaginationChip == null)
+            {
+                return;
+            }
+
+            bool showPager = IsPagedMode && _totalPages > 1;
+            StatusBarPaginationChip.Visibility = showPager ? Visibility.Visible : Visibility.Collapsed;
+            if (!showPager)
+            {
+                return;
+            }
+
+            StatusBarPageCounterText.Text = $"{_currentPageIndex + 1}/{_totalPages}";
+
+            Brush accentBrush = (Brush)FindResource("Theme.Accent");
+            Brush downBrush = (Brush)FindResource("Theme.Status.Accent.Down");
+            Brush idleBrush = (Brush)FindResource("Theme.Status.Accent.Inactive");
+            Brush textSecondary = (Brush)FindResource("Theme.Text.Secondary");
+
+            StatusBarPageDotsPanel.Children.Clear();
+            if (_totalPages <= 10)
+            {
+                for (int i = 0; i < _totalPages; i++)
+                {
+                    int pageIndex = i;
+                    bool isCurrent = pageIndex == _currentPageIndex;
+                    int downOnPage = CountDownOnPage(pageIndex);
+
+                    Border dot = new Border
+                    {
+                        Width = isCurrent ? 14 : 7,
+                        Height = 7,
+                        CornerRadius = new CornerRadius(3.5),
+                        Margin = new Thickness(2, 0, 2, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Cursor = Cursors.Hand,
+                        Background = downOnPage > 0
+                            ? downBrush
+                            : (isCurrent ? accentBrush : idleBrush),
+                        Opacity = isCurrent || downOnPage > 0 ? 1.0 : 0.65,
+                        ToolTip = downOnPage > 0
+                            ? $"Página {pageIndex + 1} ({downOnPage} offline)"
+                            : $"Página {pageIndex + 1}"
+                    };
+                    dot.MouseLeftButtonUp += (s, e) =>
+                    {
+                        int dir = pageIndex >= _currentPageIndex ? 1 : -1;
+                        GoToPage(pageIndex, dir, resetTimer: true);
+                        e.Handled = true;
+                    };
+                    StatusBarPageDotsPanel.Children.Add(dot);
+                }
+            }
+
+            bool isRotating = ApplicationOptions.IsPageRotationEnabled && !_isRotationPausedByUser;
+            StatusBarRotateToggleButton.Content = isRotating ? "❚❚" : "►";
+            StatusBarRotateToggleButton.Foreground = isRotating ? accentBrush : textSecondary;
+            StatusBarRotateToggleButton.ToolTip = isRotating
+                ? $"Pausar rotação automática ({ApplicationOptions.PageRotationIntervalSeconds}s) - Ctrl+P"
+                : $"Retomar rotação automática ({ApplicationOptions.PageRotationIntervalSeconds}s) - Ctrl+P";
+        }
+
+        private void PrevPage_Click(object sender, RoutedEventArgs e)
+        {
+            GoToPage(_currentPageIndex - 1, direction: -1, resetTimer: true);
+        }
+
+        private void NextPage_Click(object sender, RoutedEventArgs e)
+        {
+            GoToPage(_currentPageIndex + 1, direction: 1, resetTimer: true);
+        }
+
+        private void NextPageExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            GoToPage(_currentPageIndex + 1, direction: 1, resetTimer: true);
+        }
+
+        private void PrevPageExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            GoToPage(_currentPageIndex - 1, direction: -1, resetTimer: true);
+        }
+
+        private void TogglePageRotation_Click(object sender, RoutedEventArgs e)
+        {
+            TogglePageRotation();
+        }
+
+        private void TogglePageRotationExecute(object sender, ExecutedRoutedEventArgs e)
+        {
+            TogglePageRotation();
+        }
+
+        private void TogglePageRotation()
+        {
+            if (!IsPagedMode || _totalPages <= 1)
+            {
+                return;
+            }
+
+            if (!ApplicationOptions.IsPageRotationEnabled)
+            {
+                ApplicationOptions.IsPageRotationEnabled = true;
+                _isRotationPausedByUser = false;
+                TrySaveVisualPreferences();
+            }
+            else
+            {
+                _isRotationPausedByUser = !_isRotationPausedByUser;
+            }
+
+            UpdatePageRotationTimer();
+            RefreshGridPanelVisuals();
+            RefreshPaginationStatusBar();
+        }
+
+        private void DownAlertManager_ProbeWentDown(object sender, Probe probe)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshPaginationStatusBar();
+                if (!ApplicationOptions.IsJumpToDownPageEnabled || !IsPagedMode || _totalPages <= 1)
+                {
+                    return;
+                }
+
+                int probeIndex = _probes.IndexOf(probe);
+                if (probeIndex < 0)
+                {
+                    return;
+                }
+
+                int pageSize = GetPageSize();
+                if (pageSize <= 0)
+                {
+                    return;
+                }
+
+                int targetPage = probeIndex / pageSize;
+                if (targetPage != _currentPageIndex && targetPage >= 0 && targetPage < _totalPages)
+                {
+                    int direction = targetPage > _currentPageIndex ? 1 : -1;
+                    GoToPage(targetPage, direction, resetTimer: true);
+                }
+            }));
         }
 
         private void SetUiZoomPercent(int zoomPercent)
@@ -867,6 +1558,8 @@ namespace vmPing.Views
                 StatusBarLastEventText.Foreground = textSecondary;
                 StatusBarLastEventButton.ToolTip = "Clique para abrir o Historico de Status (F12)";
             }
+
+            RefreshPaginationStatusBar();
         }
 
         private void DownAlertManager_StateChanged(object sender, EventArgs e)
@@ -949,12 +1642,7 @@ namespace vmPing.Views
 
         private void RefreshColumnCount()
         {
-            // Update ColumnCount.Tag to be whichever is lower: ColumnCount.Value or _probes.Count.
-            // The actual number of grid columns is bound to the tag value.
-            ColumnCount.Tag = ColumnCount.Value > _probes.Count
-                ? _probes.Count
-                : (int)ColumnCount.Value;
-            RefreshResponsiveCardLayout();
+            RefreshPagination(animate: false);
         }
 
         private void InitializeCommandBindings()
@@ -973,6 +1661,9 @@ namespace vmPing.Views
             CommandBindings.Add(new CommandBinding(ZoomInCommand, ZoomInExecute));
             CommandBindings.Add(new CommandBinding(ZoomOutCommand, ZoomOutExecute));
             CommandBindings.Add(new CommandBinding(ZoomResetCommand, ZoomResetExecute));
+            CommandBindings.Add(new CommandBinding(NextPageCommand, NextPageExecute));
+            CommandBindings.Add(new CommandBinding(PrevPageCommand, PrevPageExecute));
+            CommandBindings.Add(new CommandBinding(TogglePageRotationCommand, TogglePageRotationExecute));
             
             InputBindings.Add(new InputBinding(
                 OptionsCommand,
@@ -983,6 +1674,21 @@ namespace vmPing.Views
             InputBindings.Add(new InputBinding(
                 SilenceAlarmCommand,
                 new KeyGesture(Key.M, ModifierKeys.Control)));
+            InputBindings.Add(new InputBinding(
+                NextPageCommand,
+                new KeyGesture(Key.PageDown)));
+            InputBindings.Add(new InputBinding(
+                NextPageCommand,
+                new KeyGesture(Key.Right, ModifierKeys.Alt)));
+            InputBindings.Add(new InputBinding(
+                PrevPageCommand,
+                new KeyGesture(Key.PageUp)));
+            InputBindings.Add(new InputBinding(
+                PrevPageCommand,
+                new KeyGesture(Key.Left, ModifierKeys.Alt)));
+            InputBindings.Add(new InputBinding(
+                TogglePageRotationCommand,
+                new KeyGesture(Key.P, ModifierKeys.Control)));
             InputBindings.Add(new InputBinding(
                 ZoomInCommand,
                 new KeyGesture(Key.OemPlus, ModifierKeys.Control)));
@@ -1039,9 +1745,19 @@ namespace vmPing.Views
 
         public void AddProbe(int numberOfProbes = 1)
         {
+            bool singleAdd = numberOfProbes == 1;
             for (; numberOfProbes > 0; --numberOfProbes)
             {
                 _probes.Add(new Probe());
+            }
+
+            if (singleAdd && IsPagedMode)
+            {
+                int pageSize = GetPageSize();
+                if (pageSize > 0)
+                {
+                    _currentPageIndex = Math.Max(0, (_probes.Count - 1) / pageSize);
+                }
             }
 
             // Probes fill the columns of a row before starting a new row.
@@ -1050,14 +1766,28 @@ namespace vmPing.Views
 
         public void ProbeStartStop_Click(object sender, EventArgs e)
         {
-            ((Probe)((Button)sender).DataContext).StartStop();
+            if ((sender as FrameworkElement)?.DataContext is Probe probe)
+            {
+                probe.StartStop();
+            }
+        }
+
+        private void ProbeContextStartStop_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is Probe probe && !probe.IsComment)
+            {
+                probe.StartStop();
+            }
         }
 
         private void ColumnCount_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
-            // When the ColumnCount slider value is changed, update Tag to be the lesser of
-            // ColumnCount.Value and _probes.Count.
-            // The visual column count is bound to the Tag value.
+            if (_isUpdatingGridControls || !IsInitialized)
+            {
+                return;
+            }
+
+            // When the ColumnCount slider value is changed, refresh grid columns and pagination.
             RefreshColumnCount();
         }
 
@@ -1068,11 +1798,14 @@ namespace vmPing.Views
                 Probe probe = (sender as TextBox).DataContext as Probe;
                 probe.StartStop();
 
-                if (_probes.IndexOf(probe) < _probes.Count - 1)
+                int visibleIndex = _visibleProbes.IndexOf(probe);
+                if (visibleIndex >= 0 && visibleIndex < _visibleProbes.Count - 1)
                 {
-                    ContentPresenter cp = ProbeItemsControl.ItemContainerGenerator.ContainerFromIndex(_probes.IndexOf(probe) + 1) as ContentPresenter;
-                    TextBox tb = (TextBox)cp.ContentTemplate.FindName("Hostname", cp);
-                    tb?.Focus();
+                    if (ProbeItemsControl.ItemContainerGenerator.ContainerFromIndex(visibleIndex + 1) is ContentPresenter cp)
+                    {
+                        TextBox tb = (TextBox)cp.ContentTemplate.FindName("Hostname", cp);
+                        tb?.Focus();
+                    }
                 }
             }
         }
@@ -1202,7 +1935,11 @@ namespace vmPing.Views
                 return;
             }
 
-            Probe probe = (sender as Button).DataContext as Probe;
+            if (!((sender as FrameworkElement)?.DataContext is Probe probe))
+            {
+                return;
+            }
+
             if (probe.IsActive)
             {
                 // Stop/cancel active probe.
@@ -1364,6 +2101,8 @@ namespace vmPing.Views
                 }
             }
             _probes.Clear();
+            _visibleProbes.Clear();
+            _currentPageIndex = 0;
             Probe.ActiveCount = 0;
             DownAlertManager.Clear();
         }
@@ -1568,7 +2307,11 @@ namespace vmPing.Views
 
         private void IsolatedView_Click(object sender, RoutedEventArgs e)
         {
-            Probe probe = (sender as Button).DataContext as Probe;
+            if (!((sender as FrameworkElement)?.DataContext is Probe probe))
+            {
+                return;
+            }
+
             if (probe.IsolatedWindow == null || !probe.IsolatedWindow.IsLoaded)
             {
                 new IsolatedPingWindow(probe).Show();
@@ -1581,7 +2324,10 @@ namespace vmPing.Views
 
         private void EditAlias_Click(object sender, RoutedEventArgs e)
         {
-            Probe probe = (sender as Button).DataContext as Probe;
+            if (!((sender as FrameworkElement)?.DataContext is Probe probe))
+            {
+                return;
+            }
 
             if (string.IsNullOrEmpty(probe.Hostname))
             {
@@ -1618,15 +2364,21 @@ namespace vmPing.Views
 
         private void Hostname_Loaded(object sender, RoutedEventArgs e)
         {
-            // Set focus to textbox on newly added monitors.  If the hostname field is blank for any existing monitors, do not change focus.
-            for (int i = 0; i < _probes.Count - 1; ++i)
+            if (!(sender is TextBox tb) || !(tb.DataContext is Probe loadedProbe) || !string.IsNullOrEmpty(loadedProbe.Hostname))
+            {
+                return;
+            }
+
+            // Set focus to textbox on newly added monitors. If the hostname field is blank for any earlier monitor, do not change focus.
+            int loadedIndex = _probes.IndexOf(loadedProbe);
+            for (int i = 0; i < loadedIndex; ++i)
             {
                 if (string.IsNullOrEmpty(_probes[i].Hostname))
                 {
                     return;
                 }
             }
-            ((TextBox)sender).Focus();
+            tb.Focus();
         }
 
         private void Comment_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -1658,9 +2410,9 @@ namespace vmPing.Views
         private void Window_ContentRendered(object sender, EventArgs e)
         {
             // Set initial focus first text box.
-            if (_probes.Count > 0)
+            if (_visibleProbes.Count > 0
+                && ProbeItemsControl.ItemContainerGenerator.ContainerFromIndex(0) is ContentPresenter cp)
             {
-                ContentPresenter cp = ProbeItemsControl.ItemContainerGenerator.ContainerFromIndex(0) as ContentPresenter;
                 TextBox tb = (TextBox)cp.ContentTemplate.FindName("Hostname", cp);
                 tb?.Focus();
             }
@@ -1706,6 +2458,7 @@ namespace vmPing.Views
                 if (index != startIndex)
                 {
                     _probes.Move(index, startIndex);
+                    SyncVisibleProbes(animate: false, direction: 0);
                 }
             }
 
@@ -1722,7 +2475,19 @@ namespace vmPing.Views
                 return;
             }
 
-            _probes.Move(_probes.IndexOf(_draggedProbe), _probes.IndexOf(target));
+            int oldIndex = _probes.IndexOf(_draggedProbe);
+            int newIndex = _probes.IndexOf(target);
+            if (oldIndex >= 0 && newIndex >= 0 && oldIndex != newIndex)
+            {
+                _probes.Move(oldIndex, newIndex);
+            }
+
+            int oldVisibleIndex = _visibleProbes.IndexOf(_draggedProbe);
+            int newVisibleIndex = _visibleProbes.IndexOf(target);
+            if (oldVisibleIndex >= 0 && newVisibleIndex >= 0 && oldVisibleIndex != newVisibleIndex)
+            {
+                _visibleProbes.Move(oldVisibleIndex, newVisibleIndex);
+            }
 
             // The move can give the probe a new container, so fade it again once the layout is updated.
             Probe draggedProbe = _draggedProbe;
@@ -1823,7 +2588,9 @@ namespace vmPing.Views
             menuExit.Click += (s, args) =>
             {
                 _statusBarTimer.Stop();
+                _pageRotationTimer.Stop();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
+                DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
                 DownAlertManager.Clear();
                 SaveWindowPlacement();
                 _notifyIcon.Dispose();
@@ -1901,7 +2668,9 @@ namespace vmPing.Views
             else
             {
                 _statusBarTimer.Stop();
+                _pageRotationTimer.Stop();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
+                DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
                 DownAlertManager.Clear();
                 SaveWindowPlacement();
                 _notifyIcon?.Dispose();

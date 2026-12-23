@@ -14,6 +14,7 @@
     <converters:ProbeCountToGlobalStartStopText x:Key="ProbeCountToGlobalStartStopText"/>
     <converters:HostnameFontsizeConverter x:Key="HostnameFontsizeConverter"/>
     <converters:ResponsiveHostnameFontSizeConverter x:Key="ResponsiveHostnameFontSizeConverter"/>
+    <converters:ScaleDoubleConverter x:Key="ScaleDoubleConverter"/>
     <converters:ButtonTextVisibilityConverter x:Key="ButtonTextVisibilityConverter"/>
     <converters:ProbeTypeToFontSizeConverter x:Key="ProbeTypeToFontSizeConverter"/>
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
