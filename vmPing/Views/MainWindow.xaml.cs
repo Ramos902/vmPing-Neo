@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using vmPing.Configuration;
+using vmPing.Controls;
 using vmPing.Interop;
 using vmPing.Probes;
 using vmPing.Properties;
@@ -24,6 +25,7 @@ namespace vmPing.Views
 
         private readonly ObservableCollection<Probe> _probes = new ObservableCollection<Probe>();
         private readonly ObservableCollection<Probe> _visibleProbes = new ObservableCollection<Probe>();
+        private readonly List<List<Probe>> _pages = new List<List<Probe>>();
         private System.Windows.Forms.NotifyIcon _notifyIcon;
         private bool _isHiddenToTray;
         private TextBox _probeTypeMenuHostname;
@@ -377,13 +379,13 @@ namespace vmPing.Views
                 return;
             }
 
-            int count = Math.Max(1, _visibleProbes.Count);
             int columns = ColumnCount?.Tag is int tagCols && tagCols > 0
                 ? tagCols
-                : Math.Max(1, Math.Min(count, (int)(ColumnCount?.Value ?? 2)));
+                : Math.Max(1, Math.Min(Math.Max(1, _visibleProbes.Count), (int)(ColumnCount?.Value ?? 2)));
+            ProbeGrid.AnalyzeLayout(_visibleProbes, columns, out int visibleCardRows, out int visibleHeaders, out _);
             int rows = PageGridRows > 0
-                ? PageGridRows
-                : Math.Max(1, (count + columns - 1) / columns);
+                ? Math.Max(PageGridRows, visibleCardRows)
+                : Math.Max(1, visibleCardRows);
 
             double availableWidth = ProbeItemsControl.ActualWidth;
             double availableHeight = ProbeItemsControl.ActualHeight;
@@ -394,14 +396,17 @@ namespace vmPing.Views
                 availableHeight = Math.Max(200, (ActualHeight > 0 ? ActualHeight : Height) - 60);
             }
 
-            double cellWidth = availableWidth / columns;
-            double cellHeight = availableHeight / rows;
-
             bool isCompact = ApplicationOptions.IsCompactModeEnabled;
             bool chartsEnabled = ApplicationOptions.IsChartVisible;
             bool pingLogEnabled = ApplicationOptions.IsPingLogVisible;
             bool hostIpEnabled = ApplicationOptions.IsHostIpVisible;
             double zoom = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180) / 100.0;
+
+            double estimatedHeaderHeight = Math.Round((isCompact ? 24.0 : 30.0) * Math.Clamp(zoom, 0.85, 1.5));
+            double cardsAreaHeight = Math.Max(48.0, availableHeight - (visibleHeaders * estimatedHeaderHeight));
+
+            double cellWidth = availableWidth / columns;
+            double cellHeight = cardsAreaHeight / rows;
             double effectiveCellHeight = cellHeight / Math.Max(1.0, zoom * 0.85);
 
             // Show the full scrolling ping log only when enabled in View and cards have enough room.
@@ -496,6 +501,10 @@ namespace vmPing.Views
                 : (isDense ? new Thickness(0, 3, 0, 3) : new Thickness(0, 5, 0, 5));
             Resources["Probe.FooterGlyphSize"] = Math.Clamp(Math.Round(baseFooterGlyph * zoom, 1), 10.0, 22.0);
             Resources["Probe.IpSubtitleVisibility"] = hostIpEnabled ? Visibility.Visible : Visibility.Collapsed;
+            Resources["Category.TitleFontSize"] = Math.Round((isUltraDense ? 11.5 : (isDense ? 12.5 : 13.5)) * Math.Clamp(zoom, 0.85, 1.55) * 2.0) / 2.0;
+            Resources["Category.HeaderMargin"] = isUltraDense
+                ? new Thickness(3, 4, 3, 1)
+                : (isDense ? new Thickness(3, 6, 3, 2) : new Thickness(4, 9, 4, 3));
 
             // Scale Grafana-style bottom status bar typography harmoniously with zoom.
             double barZoom = Math.Clamp(zoom, 0.85, 1.45);
@@ -959,10 +968,106 @@ namespace vmPing.Views
                 else
                 {
                     int perPage = previewCols * previewRows;
-                    int pages = Math.Max(1, (_probes.Count + perPage - 1) / perPage);
+                    int pages = BuildCategoryPages(_probes, previewCols, previewRows).Count;
                     GridMatrixPreviewText.Text = $"{previewCols}×{previewRows} · {perPage}/pág ({pages}p)";
                 }
             }
+        }
+
+        private static List<List<Probe>> BuildCategoryPages(IList<Probe> probes, int columns, int rowsPerPage)
+        {
+            List<List<Probe>> pages = new List<List<Probe>>();
+            int safeCols = Math.Max(1, columns);
+            int safeRows = Math.Max(1, rowsPerPage);
+
+            if (probes == null || probes.Count == 0)
+            {
+                pages.Add(new List<Probe>());
+                return pages;
+            }
+
+            // Group probes into sections led by category headers (# Name).
+            List<(Probe Header, List<Probe> Cards)> sections = new List<(Probe, List<Probe>)>();
+            Probe currentHeader = null;
+            List<Probe> currentCards = new List<Probe>();
+
+            foreach (Probe probe in probes)
+            {
+                if (ProbeGrid.IsCategoryProbe(probe))
+                {
+                    if (currentHeader != null || currentCards.Count > 0)
+                    {
+                        sections.Add((currentHeader, currentCards));
+                    }
+                    currentHeader = probe;
+                    currentCards = new List<Probe>();
+                }
+                else
+                {
+                    currentCards.Add(probe);
+                }
+            }
+
+            if (currentHeader != null || currentCards.Count > 0)
+            {
+                sections.Add((currentHeader, currentCards));
+            }
+
+            List<Probe> currentPage = new List<Probe>();
+            int rowsUsedOnPage = 0;
+
+            foreach (var section in sections)
+            {
+                if (section.Cards.Count == 0)
+                {
+                    if (section.Header != null)
+                    {
+                        if (rowsUsedOnPage >= safeRows && currentPage.Count > 0)
+                        {
+                            pages.Add(currentPage);
+                            currentPage = new List<Probe>();
+                            rowsUsedOnPage = 0;
+                        }
+                        currentPage.Add(section.Header);
+                    }
+                    continue;
+                }
+
+                int cardOffset = 0;
+                while (cardOffset < section.Cards.Count)
+                {
+                    int remainingRows = safeRows - rowsUsedOnPage;
+                    if (remainingRows <= 0)
+                    {
+                        pages.Add(currentPage);
+                        currentPage = new List<Probe>();
+                        rowsUsedOnPage = 0;
+                        remainingRows = safeRows;
+                    }
+
+                    if (section.Header != null)
+                    {
+                        currentPage.Add(section.Header);
+                    }
+
+                    int maxCardsForPage = remainingRows * safeCols;
+                    int take = Math.Min(maxCardsForPage, section.Cards.Count - cardOffset);
+                    for (int i = 0; i < take; i++)
+                    {
+                        currentPage.Add(section.Cards[cardOffset + i]);
+                    }
+
+                    rowsUsedOnPage += (take + safeCols - 1) / safeCols;
+                    cardOffset += take;
+                }
+            }
+
+            if (currentPage.Count > 0 || pages.Count == 0)
+            {
+                pages.Add(currentPage);
+            }
+
+            return pages;
         }
 
         private void RefreshPagination(bool animate, int direction = 0)
@@ -970,29 +1075,32 @@ namespace vmPing.Views
             int configuredCols = GetConfiguredColumns();
             int configuredRows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
 
+            _pages.Clear();
             if (configuredRows > 0 && _probes.Count > 0)
             {
-                int pageSize = Math.Max(1, configuredCols * configuredRows);
-                _totalPages = Math.Max(1, (_probes.Count + pageSize - 1) / pageSize);
+                _pages.AddRange(BuildCategoryPages(_probes, configuredCols, configuredRows));
+                _totalPages = Math.Max(1, _pages.Count);
                 _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
 
-                // Keep uniform card sizes across all pages (including a partially filled last page).
+                ProbeGrid.AnalyzeLayout(_probes, configuredCols, out _, out _, out int maxSectionCards);
                 ColumnCount.Tag = _totalPages > 1
                     ? configuredCols
-                    : Math.Min(configuredCols, Math.Max(1, _probes.Count));
+                    : Math.Min(configuredCols, Math.Max(1, maxSectionCards));
                 PageGridRows = _totalPages > 1 ? configuredRows : 0;
             }
             else
             {
+                _pages.Add(_probes.ToList());
                 _totalPages = 1;
                 _currentPageIndex = 0;
-                ColumnCount.Tag = configuredCols > _probes.Count
-                    ? _probes.Count
-                    : configuredCols;
+
+                ProbeGrid.AnalyzeLayout(_probes, configuredCols, out _, out _, out int maxSectionCards);
+                ColumnCount.Tag = Math.Min(configuredCols, Math.Max(1, maxSectionCards));
                 PageGridRows = 0;
             }
 
             SyncVisibleProbes(animate, direction);
+            InvalidateProbeGridLayout();
             UpdatePageRotationTimer();
             RefreshGridPanelVisuals();
             RefreshPaginationStatusBar();
@@ -1001,22 +1109,16 @@ namespace vmPing.Views
 
         private void SyncVisibleProbes(bool animate, int direction)
         {
-            int startIndex = 0;
-            int takeCount = _probes.Count;
+            List<Probe> pageItems = _pages.Count > 0 && _currentPageIndex >= 0 && _currentPageIndex < _pages.Count
+                ? _pages[_currentPageIndex]
+                : new List<Probe>();
 
-            if (IsPagedMode && _totalPages > 1)
-            {
-                int pageSize = GetPageSize();
-                startIndex = _currentPageIndex * pageSize;
-                takeCount = Math.Min(pageSize, Math.Max(0, _probes.Count - startIndex));
-            }
-
-            bool differs = _visibleProbes.Count != takeCount;
+            bool differs = _visibleProbes.Count != pageItems.Count;
             if (!differs)
             {
-                for (int i = 0; i < takeCount; i++)
+                for (int i = 0; i < pageItems.Count; i++)
                 {
-                    if (!ReferenceEquals(_visibleProbes[i], _probes[startIndex + i]))
+                    if (!ReferenceEquals(_visibleProbes[i], pageItems[i]))
                     {
                         differs = true;
                         break;
@@ -1027,9 +1129,9 @@ namespace vmPing.Views
             if (differs)
             {
                 _visibleProbes.Clear();
-                for (int i = 0; i < takeCount; i++)
+                foreach (Probe item in pageItems)
                 {
-                    _visibleProbes.Add(_probes[startIndex + i]);
+                    _visibleProbes.Add(item);
                 }
 
                 if (animate && direction != 0 && ProbePageTranslateTransform != null)
@@ -1037,6 +1139,12 @@ namespace vmPing.Views
                     AnimateLateralPageSlide(direction);
                 }
             }
+        }
+
+        private void InvalidateProbeGridLayout()
+        {
+            ProbeGrid grid = FindVisualChild<ProbeGrid>(ProbeItemsControl);
+            grid?.InvalidateMeasure();
         }
 
         private void AnimateLateralPageSlide(int direction)
@@ -1137,14 +1245,14 @@ namespace vmPing.Views
 
         private int CountDownOnPage(int pageIndex)
         {
-            int pageSize = GetPageSize();
-            int start = pageIndex * pageSize;
-            int end = Math.Min(_probes.Count, start + pageSize);
-            int down = 0;
-
-            for (int i = start; i < end; i++)
+            if (pageIndex < 0 || pageIndex >= _pages.Count)
             {
-                Probe p = _probes[i];
+                return 0;
+            }
+
+            int down = 0;
+            foreach (Probe p in _pages[pageIndex])
+            {
                 if (p != null && !p.IsComment && (p.Status == ProbeStatus.Down || p.Status == ProbeStatus.Error))
                 {
                     down++;
@@ -1281,19 +1389,7 @@ namespace vmPing.Views
                     return;
                 }
 
-                int probeIndex = _probes.IndexOf(probe);
-                if (probeIndex < 0)
-                {
-                    return;
-                }
-
-                int pageSize = GetPageSize();
-                if (pageSize <= 0)
-                {
-                    return;
-                }
-
-                int targetPage = probeIndex / pageSize;
+                int targetPage = _pages.FindIndex(pg => pg.Contains(probe));
                 if (targetPage != _currentPageIndex && targetPage >= 0 && targetPage < _totalPages)
                 {
                     int direction = targetPage > _currentPageIndex ? 1 : -1;
@@ -1746,22 +1842,206 @@ namespace vmPing.Views
         public void AddProbe(int numberOfProbes = 1)
         {
             bool singleAdd = numberOfProbes == 1;
+            Probe lastAdded = null;
             for (; numberOfProbes > 0; --numberOfProbes)
             {
-                _probes.Add(new Probe());
-            }
-
-            if (singleAdd && IsPagedMode)
-            {
-                int pageSize = GetPageSize();
-                if (pageSize > 0)
-                {
-                    _currentPageIndex = Math.Max(0, (_probes.Count - 1) / pageSize);
-                }
+                lastAdded = new Probe();
+                _probes.Add(lastAdded);
             }
 
             // Probes fill the columns of a row before starting a new row.
             RefreshColumnCount();
+
+            if (singleAdd && IsPagedMode && lastAdded != null)
+            {
+                int targetPage = _pages.FindIndex(pg => pg.Contains(lastAdded));
+                if (targetPage >= 0 && targetPage != _currentPageIndex)
+                {
+                    _currentPageIndex = targetPage;
+                    SyncVisibleProbes(animate: true, direction: 1);
+                    RefreshPaginationStatusBar();
+                    RefreshResponsiveCardLayout();
+                }
+            }
+        }
+
+        private string PromptCategoryName(string initialName, string windowTitle, string headerText)
+        {
+            RenameGroupWindow wnd = new RenameGroupWindow(
+                groupName: initialName,
+                windowTitle: windowTitle,
+                headerText: headerText,
+                emptyErrorMessage: "Please enter a name for the category.")
+            {
+                Owner = this
+            };
+
+            return wnd.ShowDialog() == true ? wnd.NewName : null;
+        }
+
+        private void AddCategory_Click(object sender, RoutedEventArgs e)
+        {
+            string name = PromptCategoryName(
+                initialName: string.Empty,
+                windowTitle: "New category",
+                headerText: "Enter a name for the category");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
+
+            Probe categoryProbe = new Probe { HostLine = $"# {name}" };
+            _probes.Add(categoryProbe);
+            RefreshPagination(animate: false);
+
+            if (IsPagedMode)
+            {
+                int targetPage = _pages.FindIndex(pg => pg.Contains(categoryProbe));
+                if (targetPage >= 0 && targetPage != _currentPageIndex)
+                {
+                    GoToPage(targetPage, targetPage > _currentPageIndex ? 1 : -1, resetTimer: true);
+                }
+            }
+        }
+
+        private void AddCategoryAbove_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is Probe targetProbe))
+            {
+                return;
+            }
+
+            string name = PromptCategoryName(
+                initialName: string.Empty,
+                windowTitle: "New category",
+                headerText: "Enter a name for the category");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
+
+            int index = _probes.IndexOf(targetProbe);
+            Probe categoryProbe = new Probe { HostLine = $"# {name}" };
+            if (index >= 0)
+            {
+                _probes.Insert(index, categoryProbe);
+            }
+            else
+            {
+                _probes.Add(categoryProbe);
+            }
+
+            RefreshPagination(animate: false);
+        }
+
+        private void AddHostInCategory_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is Probe categoryProbe))
+            {
+                return;
+            }
+
+            int catIndex = _probes.IndexOf(categoryProbe);
+            if (catIndex < 0)
+            {
+                return;
+            }
+
+            int insertIndex = catIndex + 1;
+            while (insertIndex < _probes.Count && !_probes[insertIndex].IsComment)
+            {
+                insertIndex++;
+            }
+
+            Probe newHost = new Probe();
+            _probes.Insert(insertIndex, newHost);
+            RefreshPagination(animate: false);
+
+            if (IsPagedMode)
+            {
+                int targetPage = _pages.FindIndex(pg => pg.Contains(newHost));
+                if (targetPage >= 0 && targetPage != _currentPageIndex)
+                {
+                    int direction = targetPage > _currentPageIndex ? 1 : -1;
+                    _currentPageIndex = targetPage;
+                    SyncVisibleProbes(animate: true, direction: direction);
+                    RefreshPaginationStatusBar();
+                    RefreshResponsiveCardLayout();
+                }
+            }
+
+            Dispatcher.BeginInvoke(new Action(() => FocusProbeHostname(newHost)), DispatcherPriority.Loaded);
+        }
+
+        private void RenameCategory_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is Probe categoryProbe && categoryProbe.IsComment)
+            {
+                RenameCategory(categoryProbe);
+            }
+        }
+
+        private void CategoryHeader_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2 && (sender as FrameworkElement)?.DataContext is Probe categoryProbe && categoryProbe.IsComment)
+            {
+                RenameCategory(categoryProbe);
+                e.Handled = true;
+            }
+        }
+
+        private void RenameCategory(Probe categoryProbe)
+        {
+            string newName = PromptCategoryName(
+                initialName: categoryProbe.CommentText,
+                windowTitle: "Rename category",
+                headerText: "Enter a new name for the category");
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                return;
+            }
+
+            categoryProbe.HostLine = $"# {newName}";
+        }
+
+        private void FocusProbeHostname(Probe probe)
+        {
+            if (probe == null || probe.IsComment)
+            {
+                return;
+            }
+
+            if (ProbeItemsControl.ItemContainerGenerator.ContainerFromItem(probe) is ContentPresenter cp)
+            {
+                TextBox tb = FindVisualChild<TextBox>(cp, "Hostname");
+                tb?.Focus();
+            }
+        }
+
+        private static T FindVisualChild<T>(DependencyObject parent, string name = null) where T : FrameworkElement
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T fe && (name == null || fe.Name == name))
+                {
+                    return fe;
+                }
+
+                T nested = FindVisualChild<T>(child, name);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
         }
 
         public void ProbeStartStop_Click(object sender, EventArgs e)
@@ -1796,15 +2076,29 @@ namespace vmPing.Views
             if (e.Key == Key.Enter)
             {
                 Probe probe = (sender as TextBox).DataContext as Probe;
-                probe.StartStop();
+                if (probe == null)
+                {
+                    return;
+                }
+
+                if (probe.IsComment)
+                {
+                    probe.IsEditingHostLine = false;
+                    probe.TidyHostLine();
+                    RefreshPagination(animate: false);
+                }
+                else
+                {
+                    probe.StartStop();
+                }
 
                 int visibleIndex = _visibleProbes.IndexOf(probe);
-                if (visibleIndex >= 0 && visibleIndex < _visibleProbes.Count - 1)
+                for (int next = visibleIndex + 1; visibleIndex >= 0 && next < _visibleProbes.Count; next++)
                 {
-                    if (ProbeItemsControl.ItemContainerGenerator.ContainerFromIndex(visibleIndex + 1) is ContentPresenter cp)
+                    if (!_visibleProbes[next].IsComment)
                     {
-                        TextBox tb = (TextBox)cp.ContentTemplate.FindName("Hostname", cp);
-                        tb?.Focus();
+                        FocusProbeHostname(_visibleProbes[next]);
+                        break;
                     }
                 }
             }
@@ -1984,10 +2278,11 @@ namespace vmPing.Views
                     }
                 }
 
-                // Trigger refresh on ColumnCount (To update binding on window grid, if needed).
+                // Trigger refresh on ColumnCount and rebuild category pages.
                 double count = ColumnCount.Value;
                 ColumnCount.Value = 1;
                 ColumnCount.Value = count;
+                RefreshPagination(animate: false);
             }
         }
 
@@ -2102,6 +2397,7 @@ namespace vmPing.Views
             }
             _probes.Clear();
             _visibleProbes.Clear();
+            _pages.Clear();
             _currentPageIndex = 0;
             Probe.ActiveCount = 0;
             DownAlertManager.Clear();
@@ -2181,6 +2477,7 @@ namespace vmPing.Views
 
             ColumnCount.Value = 1;  // Ensure window's grid column binding is updated, if needed.
             ColumnCount.Value = favorite.ColumnCount;
+            RefreshPagination(animate: false);
             LoadedFavoriteTitle = favoriteTitle;
         }
 
@@ -2393,6 +2690,14 @@ namespace vmPing.Views
             }
         }
 
+        private void Hostname_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (sender is TextBox hostname && hostname.DataContext is Probe probe)
+            {
+                probe.IsEditingHostLine = true;
+            }
+        }
+
         private void Hostname_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
             TextBox hostname = (TextBox)sender;
@@ -2403,18 +2708,23 @@ namespace vmPing.Views
             // Done editing, so remove extra spaces from what was typed.
             if (hostname.DataContext is Probe probe)
             {
+                bool wasEditing = probe.IsEditingHostLine;
+                probe.IsEditingHostLine = false;
                 probe.TidyHostLine();
+                if (wasEditing && probe.IsComment)
+                {
+                    RefreshPagination(animate: false);
+                }
             }
         }
 
         private void Window_ContentRendered(object sender, EventArgs e)
         {
-            // Set initial focus first text box.
-            if (_visibleProbes.Count > 0
-                && ProbeItemsControl.ItemContainerGenerator.ContainerFromIndex(0) is ContentPresenter cp)
+            // Set initial focus on the first non-category text box.
+            Probe firstHost = _visibleProbes.FirstOrDefault(p => !p.IsComment);
+            if (firstHost != null)
             {
-                TextBox tb = (TextBox)cp.ContentTemplate.FindName("Hostname", cp);
-                tb?.Focus();
+                FocusProbeHostname(firstHost);
             }
         }
 
@@ -2458,12 +2768,12 @@ namespace vmPing.Views
                 if (index != startIndex)
                 {
                     _probes.Move(index, startIndex);
-                    SyncVisibleProbes(animate: false, direction: 0);
                 }
             }
 
             SetProbeOpacity(_draggedProbe, 1.0);
             _draggedProbe = null;
+            RefreshPagination(animate: false);
             e.Handled = true;
         }
 
@@ -2473,6 +2783,18 @@ namespace vmPing.Views
             if (_draggedProbe == null || target == null || target == _draggedProbe)
             {
                 return;
+            }
+
+            // Do not swap past a repeated continuation category header on subsequent pages.
+            if (target.IsComment && _currentPageIndex > 0 && _visibleProbes.Count > 1
+                && ReferenceEquals(target, _visibleProbes[0]))
+            {
+                int headerIdx = _probes.IndexOf(target);
+                int firstCardIdx = _probes.IndexOf(_visibleProbes[1]);
+                if (headerIdx >= 0 && firstCardIdx >= 0 && firstCardIdx > headerIdx + 1)
+                {
+                    return;
+                }
             }
 
             int oldIndex = _probes.IndexOf(_draggedProbe);
@@ -2488,6 +2810,7 @@ namespace vmPing.Views
             {
                 _visibleProbes.Move(oldVisibleIndex, newVisibleIndex);
             }
+            InvalidateProbeGridLayout();
 
             // The move can give the probe a new container, so fade it again once the layout is updated.
             Probe draggedProbe = _draggedProbe;

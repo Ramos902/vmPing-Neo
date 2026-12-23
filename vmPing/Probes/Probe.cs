@@ -155,9 +155,24 @@ namespace vmPing.Probes
             }
         }
 
-        // Hostnames starting with # are comments. They're shown as a label and never probed.
+        // Hostnames starting with # are category section headers. They're shown as a title + separator line and never probed.
         public bool IsComment => Hostname != null && Hostname.StartsWith("#");
         public string CommentText => IsComment ? Hostname.Substring(1).Trim() : string.Empty;
+
+        // True while the user is actively typing in a blank card's hostname box so typing '#' doesn't swap templates mid-keystroke.
+        private bool _isEditingHostLine;
+        public bool IsEditingHostLine
+        {
+            get => _isEditingHostLine;
+            set
+            {
+                if (value != _isEditingHostLine)
+                {
+                    _isEditingHostLine = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
 
         // The saved alias for the hostname, if any.
         private string _alias;

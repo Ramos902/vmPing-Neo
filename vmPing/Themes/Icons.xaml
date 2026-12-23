@@ -203,6 +203,34 @@
         </DrawingImage.Drawing>
     </DrawingImage>
     
+    <!-- Icon: category section (title bar + separator line + two cards below) -->
+    <DrawingImage x:Key="icon.category">
+        <DrawingImage.Drawing>
+            <DrawingGroup ClipGeometry="M0,0 V512 H512 V0 H0 Z">
+                <GeometryDrawing Brush="{DynamicResource Theme.Accent}">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry RadiusX="24" RadiusY="24" Rect="0,48,220,76"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{DynamicResource Theme.Icon}">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry RadiusX="18" RadiusY="18" Rect="252,72,260,36"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{DynamicResource Theme.Icon}">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry RadiusX="36" RadiusY="36" Rect="0,192,232,272"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{DynamicResource Theme.Icon}">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry RadiusX="36" RadiusY="36" Rect="280,192,232,272"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <!-- Icon: add -->
     <!-- Credit: Ryan Smith -->
     <DrawingImage x:Key="icon.add">

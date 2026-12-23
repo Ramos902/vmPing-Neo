@@ -61,6 +61,8 @@
         <Thickness x:Key="Probe.FooterIconMargin">0,5</Thickness>
         <System:Double x:Key="Probe.FooterGlyphSize">13</System:Double>
         <Visibility x:Key="Probe.IpSubtitleVisibility">Visible</Visibility>
+        <System:Double x:Key="Category.TitleFontSize">13.5</System:Double>
+        <Thickness x:Key="Category.HeaderMargin">4,8,4,3</Thickness>
         <Visibility x:Key="Probe.ModernChromeVisibility">Visible</Visibility>
 
         <!-- Grafana-style bottom status bar responsive typography -->
@@ -258,6 +260,16 @@
                 </MenuItem.Header>
                 <MenuItem.Icon>
                     <Image Source="{DynamicResource icon.add}" VerticalAlignment="Center" Width="16" Height="16"/>
+                </MenuItem.Icon>
+            </MenuItem>
+
+            <!-- Menu: Add Category Section -->
+            <MenuItem x:Name="AddCategoryMenu" Click="AddCategory_Click">
+                <MenuItem.Header>
+                    <TextBlock Text="Add category" VerticalAlignment="Center"/>
+                </MenuItem.Header>
+                <MenuItem.Icon>
+                    <Image Source="{DynamicResource icon.category}" VerticalAlignment="Center" Width="15" Height="15"/>
                 </MenuItem.Icon>
             </MenuItem>
 
@@ -658,8 +670,112 @@
                 <ItemsControl.RenderTransform>
                     <TranslateTransform x:Name="ProbePageTranslateTransform" X="0"/>
                 </ItemsControl.RenderTransform>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
+            <ItemsControl.Resources>
+                <!-- Full-width Category Section Header: clean Title + horizontal separator line -->
+                <DataTemplate x:Key="CategoryHeaderTemplate">
+                    <Grid x:Name="CategoryHeaderRoot"
+                          Background="Transparent"
+                          Margin="{DynamicResource Category.HeaderMargin}"
+                          AllowDrop="True"
+                          DragEnter="Probe_DragEnter"
+                          DragOver="Probe_DragOver"
+                          Drop="Probe_Drop"
+                          MouseLeftButtonDown="CategoryHeader_MouseLeftButtonDown">
+                        <Grid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Add host to this category" Click="AddHostInCategory_Click"/>
+                                <MenuItem Header="Rename category..." Click="RenameCategory_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Remove category (keep hosts)" Click="RemoveProbe_Click"/>
+                            </ContextMenu>
+                        </Grid.ContextMenu>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Drag grip (shown only on hover so TV view stays pure Title + Line) -->
+                        <Border Grid.Column="0"
+                                Padding="2,0,6,0"
+                                Cursor="SizeAll"
+                                PreviewMouseLeftButtonDown="ProbeTitle_PreviewMouseLeftButtonDown"
+                                PreviewMouseMove="ProbeTitle_PreviewMouseMove">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Opacity" Value="0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=CategoryHeaderRoot, Path=IsMouseOver}" Value="True">
+                                            <Setter Property="Opacity" Value="0.85"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Path Data="M0,0 h2 v2 h-2 z M4,0 h2 v2 h-2 z M0,4 h2 v2 h-2 z M4,4 h2 v2 h-2 z M0,8 h2 v2 h-2 z M4,8 h2 v2 h-2 z"
+                                  Fill="{DynamicResource Theme.Probe.TitleBar.Icon}"
+                                  VerticalAlignment="Center"/>
+                        </Border>
+
+                        <!-- Category title -->
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding CommentText}"
+                                   FontFamily="Segoe UI"
+                                   FontWeight="SemiBold"
+                                   FontSize="{DynamicResource Category.TitleFontSize}"
+                                   Foreground="{DynamicResource Theme.Text}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0"
+                                   Cursor="SizeAll"
+                                   PreviewMouseLeftButtonDown="ProbeTitle_PreviewMouseLeftButtonDown"
+                                   PreviewMouseMove="ProbeTitle_PreviewMouseMove"/>
+
+                        <!-- Clean horizontal separator line -->
+                        <Border Grid.Column="2"
+                                Height="1.5"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource Theme.Text.Secondary}"
+                                Opacity="0.38"
+                                Margin="0,1,4,0"
+                                Cursor="SizeAll"
+                                PreviewMouseLeftButtonDown="ProbeTitle_PreviewMouseLeftButtonDown"
+                                PreviewMouseMove="ProbeTitle_PreviewMouseMove"/>
+
+                        <!-- Subtle hover action buttons -->
+                        <StackPanel Grid.Column="3"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="4,0,0,0">
+                            <StackPanel.Style>
+                                <Style TargetType="{x:Type StackPanel}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=CategoryHeaderRoot, Path=IsMouseOver}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Button Style="{StaticResource ProbeTitleButtonStyle}"
+                                    Content="{DynamicResource icon.add}"
+                                    Margin="0,0,1,0"
+                                    ToolTip="Add host to this category"
+                                    Click="AddHostInCategory_Click"/>
+                            <Button Style="{StaticResource ProbeTitleButtonStyle}"
+                                    Content="{DynamicResource icon.pencil}"
+                                    Margin="0,0,1,0"
+                                    ToolTip="Rename category"
+                                    Click="RenameCategory_Click"/>
+                            <Button Style="{StaticResource ProbeTitleButtonStyle}"
+                                    Content="{DynamicResource icon.window-close}"
+                                    ToolTip="Remove category (keep hosts)"
+                                    Click="RemoveProbe_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+
+                <!-- Standard Host Probe Card -->
+                <DataTemplate x:Key="ProbeCardTemplate">
                     <Grid Margin="{DynamicResource Probe.Margin}">
                         <Border BorderThickness="{DynamicResource Probe.BorderThickness}"
                                 BorderBrush="{DynamicResource Probe.BorderBrush}"
@@ -704,6 +820,7 @@
                                             </Style>
                                         </MenuItem.Style>
                                     </MenuItem>
+                                    <MenuItem Header="Add category above..." Click="AddCategoryAbove_Click"/>
                                     <Separator>
                                         <Separator.Style>
                                             <Style TargetType="{x:Type Separator}">
@@ -1232,6 +1349,7 @@
                                          IsEnabled="{Binding IsActive, Converter={StaticResource InverseBooleanConverter}}"
                                          Template="{StaticResource TextBoxControlTemplate}"
                                          Loaded="Hostname_Loaded"
+                                         GotKeyboardFocus="Hostname_GotKeyboardFocus"
                                          PreviewTextInput="Hostname_PreviewTextInput"
                                          PreviewKeyDown="Hostname_PreviewKeyDown"
                                          KeyDown="Hostname_KeyDown"
@@ -1448,6 +1566,27 @@
                                     BorderBrush="{DynamicResource Theme.Status.Accent.Down}"/>
                         </Grid>
                     </Grid>
+                </DataTemplate>
+            </ItemsControl.Resources>
+
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ContentControl Content="{Binding}" Focusable="False" IsTabStop="False">
+                        <ContentControl.Style>
+                            <Style TargetType="{x:Type ContentControl}">
+                                <Setter Property="ContentTemplate" Value="{StaticResource ProbeCardTemplate}"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsComment}" Value="True"/>
+                                            <Condition Binding="{Binding IsEditingHostLine}" Value="False"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="ContentTemplate" Value="{StaticResource CategoryHeaderTemplate}"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
 

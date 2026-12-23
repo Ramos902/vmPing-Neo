@@ -6,14 +6,32 @@ namespace vmPing.Views
 {
     public partial class RenameGroupWindow : Window
     {
+        private readonly string _emptyErrorMessage;
+
         public string NewName { get; private set; }
 
-        public RenameGroupWindow(string groupName)
+        public RenameGroupWindow(
+            string groupName,
+            string windowTitle = null,
+            string headerText = null,
+            string emptyErrorMessage = null)
         {
             InitializeComponent();
             ThemeManager.RegisterWindow(this);
 
-            GroupName.Text = groupName;
+            if (!string.IsNullOrWhiteSpace(windowTitle))
+            {
+                Title = windowTitle;
+            }
+            if (!string.IsNullOrWhiteSpace(headerText))
+            {
+                HeaderText.Text = headerText;
+            }
+            _emptyErrorMessage = !string.IsNullOrWhiteSpace(emptyErrorMessage)
+                ? emptyErrorMessage
+                : "Please enter a name for the group.";
+
+            GroupName.Text = groupName ?? string.Empty;
             GroupName.SelectAll();
 
             // Set initial keyboard focus.
@@ -25,7 +43,7 @@ namespace vmPing.Views
             string newName = GroupName.Text.Trim();
             if (newName.Length == 0)
             {
-                DialogWindow errorWindow = DialogWindow.ErrorWindow("Please enter a name for the group.");
+                DialogWindow errorWindow = DialogWindow.ErrorWindow(_emptyErrorMessage);
                 errorWindow.Owner = this;
                 errorWindow.ShowDialog();
                 GroupName.Focus();
