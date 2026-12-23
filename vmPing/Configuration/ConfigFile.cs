@@ -414,6 +414,9 @@ namespace vmPing.Configuration
                 Node("IsStatusBarVisible", ApplicationOptions.IsStatusBarVisible),
                 Node("UiZoomPercent", ApplicationOptions.UiZoomPercent),
                 Node("IsIndividualStartStopVisible", ApplicationOptions.IsIndividualStartStopVisible),
+                new XComment(" CategoryHeaderStyle: [Banner, BoldLine, Minimal] "),
+                Node("CategoryHeaderStyle", ApplicationOptions.CategoryHeaderStyle),
+                Node("IsOneCategoryPerPageEnabled", ApplicationOptions.IsOneCategoryPerPageEnabled),
                 Node("PageRows", ApplicationOptions.PageRows),
                 Node("IsPageRotationEnabled", ApplicationOptions.IsPageRotationEnabled),
                 Node("PageRotationIntervalSeconds", ApplicationOptions.PageRotationIntervalSeconds),
@@ -701,6 +704,8 @@ namespace vmPing.Configuration
             ApplyBool("IsStatusBarVisible", v => ApplicationOptions.IsStatusBarVisible = v, options);
             ApplyInt("UiZoomPercent", 75, 180, v => ApplicationOptions.UiZoomPercent = v, options);
             ApplyBool("IsIndividualStartStopVisible", v => ApplicationOptions.IsIndividualStartStopVisible = v, options);
+            ApplyEnum<CategoryHeaderStyle>("CategoryHeaderStyle", v => ApplicationOptions.CategoryHeaderStyle = v, options);
+            ApplyBool("IsOneCategoryPerPageEnabled", v => ApplicationOptions.IsOneCategoryPerPageEnabled = v, options);
             ApplyInt("PageRows", 0, 10, v => ApplicationOptions.PageRows = v, options);
             ApplyBool("IsPageRotationEnabled", v => ApplicationOptions.IsPageRotationEnabled = v, options);
             ApplyInt("PageRotationIntervalSeconds", 3, 3600, v => ApplicationOptions.PageRotationIntervalSeconds = v, options);

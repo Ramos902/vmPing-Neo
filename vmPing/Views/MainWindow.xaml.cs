@@ -101,6 +101,19 @@ namespace vmPing.Views
             set => SetValue(PageGridRowsProperty, value);
         }
 
+        public static readonly DependencyProperty CategoryHeaderStyleProperty =
+            DependencyProperty.Register(
+                nameof(CategoryHeaderStyle),
+                typeof(CategoryHeaderStyle),
+                typeof(MainWindow),
+                new PropertyMetadata(CategoryHeaderStyle.Banner));
+
+        public CategoryHeaderStyle CategoryHeaderStyle
+        {
+            get => (CategoryHeaderStyle)GetValue(CategoryHeaderStyleProperty);
+            set => SetValue(CategoryHeaderStyleProperty, value);
+        }
+
         public static readonly RoutedCommand OptionsCommand = new RoutedCommand();
         public static readonly RoutedCommand StartStopCommand = new RoutedCommand();
         public static readonly RoutedCommand HelpCommand = new RoutedCommand();
@@ -312,6 +325,10 @@ namespace vmPing.Views
             ToggleChartsMenu.IsChecked = ApplicationOptions.IsChartVisible;
             TogglePingLogMenu.IsChecked = ApplicationOptions.IsPingLogVisible;
             ToggleHostIpMenu.IsChecked = ApplicationOptions.IsHostIpVisible;
+            CategoryStyleBannerMenu.IsChecked = ApplicationOptions.CategoryHeaderStyle == CategoryHeaderStyle.Banner;
+            CategoryStyleBoldLineMenu.IsChecked = ApplicationOptions.CategoryHeaderStyle == CategoryHeaderStyle.BoldLine;
+            CategoryStyleMinimalMenu.IsChecked = ApplicationOptions.CategoryHeaderStyle == CategoryHeaderStyle.Minimal;
+            ToggleOneCategoryPerPageMenu.IsChecked = ApplicationOptions.IsOneCategoryPerPageEnabled;
             ToggleCompactMenu.IsChecked = ApplicationOptions.IsCompactModeEnabled;
             ToggleModernCardsMenu.IsChecked = ApplicationOptions.IsModernCardStyleEnabled;
             ToggleDownPulseMenu.IsChecked = ApplicationOptions.IsDownPulseAnimationEnabled;
@@ -319,6 +336,7 @@ namespace vmPing.Views
             ToggleIndividualStartStopMenu.IsChecked = ApplicationOptions.IsIndividualStartStopVisible;
             IsDownPulseEnabled = ApplicationOptions.IsDownPulseAnimationEnabled;
             IsIndividualStartStopVisible = ApplicationOptions.IsIndividualStartStopVisible;
+            CategoryHeaderStyle = ApplicationOptions.CategoryHeaderStyle;
 
             int zoomPercent = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180);
             ApplicationOptions.UiZoomPercent = zoomPercent;
@@ -402,8 +420,19 @@ namespace vmPing.Views
             bool hostIpEnabled = ApplicationOptions.IsHostIpVisible;
             double zoom = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180) / 100.0;
 
-            double estimatedHeaderHeight = Math.Round((isCompact ? 24.0 : 30.0) * Math.Clamp(zoom, 0.85, 1.5));
-            double cardsAreaHeight = Math.Max(48.0, availableHeight - (visibleHeaders * estimatedHeaderHeight));
+            CategoryHeaderStyle headerStyle = ApplicationOptions.CategoryHeaderStyle;
+            double headerZoom = Math.Clamp(zoom, 0.85, 1.55);
+            double estimatedHeaderHeight = headerStyle == CategoryHeaderStyle.Banner
+                ? Math.Round((isCompact ? 38.0 : 48.0) * headerZoom)
+                : (headerStyle == CategoryHeaderStyle.BoldLine
+                    ? Math.Round((isCompact ? 32.0 : 40.0) * headerZoom)
+                    : Math.Round((isCompact ? 24.0 : 30.0) * headerZoom));
+            double estimatedSectionGap = headerStyle == CategoryHeaderStyle.Minimal
+                ? Math.Round((isCompact ? 5.0 : 8.0) * Math.Clamp(zoom, 0.85, 1.4))
+                : Math.Round((isCompact ? 12.0 : 20.0) * Math.Clamp(zoom, 0.85, 1.4));
+            double totalEstimatedHeaders = (visibleHeaders * estimatedHeaderHeight)
+                + (Math.Max(0, visibleHeaders - 1) * estimatedSectionGap);
+            double cardsAreaHeight = Math.Max(48.0, availableHeight - totalEstimatedHeaders);
 
             double cellWidth = availableWidth / columns;
             double cellHeight = cardsAreaHeight / rows;
@@ -501,10 +530,32 @@ namespace vmPing.Views
                 : (isDense ? new Thickness(0, 3, 0, 3) : new Thickness(0, 5, 0, 5));
             Resources["Probe.FooterGlyphSize"] = Math.Clamp(Math.Round(baseFooterGlyph * zoom, 1), 10.0, 22.0);
             Resources["Probe.IpSubtitleVisibility"] = hostIpEnabled ? Visibility.Visible : Visibility.Collapsed;
-            Resources["Category.TitleFontSize"] = Math.Round((isUltraDense ? 11.5 : (isDense ? 12.5 : 13.5)) * Math.Clamp(zoom, 0.85, 1.55) * 2.0) / 2.0;
-            Resources["Category.HeaderMargin"] = isUltraDense
-                ? new Thickness(3, 4, 3, 1)
-                : (isDense ? new Thickness(3, 6, 3, 2) : new Thickness(4, 9, 4, 3));
+            if (headerStyle == CategoryHeaderStyle.Banner)
+            {
+                double baseCatFont = isUltraDense ? 15.0 : (isDense ? 19.0 : 23.0);
+                Resources["Category.TitleFontSize"] = Math.Round(baseCatFont * headerZoom * 2.0) / 2.0;
+                Resources["Category.HeaderMargin"] = isUltraDense
+                    ? new Thickness(3, 2, 3, 4)
+                    : (isDense ? new Thickness(3, 2, 3, 5) : new Thickness(4, 3, 4, 7));
+                Resources["Category.SectionGap"] = Math.Round((isUltraDense ? 10.0 : (isDense ? 15.0 : 22.0)) * Math.Clamp(zoom, 0.85, 1.4));
+            }
+            else if (headerStyle == CategoryHeaderStyle.BoldLine)
+            {
+                double baseCatFont = isUltraDense ? 15.0 : (isDense ? 19.0 : 23.0);
+                Resources["Category.TitleFontSize"] = Math.Round(baseCatFont * headerZoom * 2.0) / 2.0;
+                Resources["Category.HeaderMargin"] = isUltraDense
+                    ? new Thickness(3, 2, 3, 3)
+                    : (isDense ? new Thickness(3, 2, 3, 5) : new Thickness(4, 3, 4, 6));
+                Resources["Category.SectionGap"] = Math.Round((isUltraDense ? 10.0 : (isDense ? 14.0 : 20.0)) * Math.Clamp(zoom, 0.85, 1.4));
+            }
+            else
+            {
+                Resources["Category.TitleFontSize"] = Math.Round((isUltraDense ? 11.5 : (isDense ? 12.5 : 13.5)) * headerZoom * 2.0) / 2.0;
+                Resources["Category.HeaderMargin"] = isUltraDense
+                    ? new Thickness(3, 2, 3, 1)
+                    : (isDense ? new Thickness(3, 3, 3, 2) : new Thickness(4, 4, 4, 3));
+                Resources["Category.SectionGap"] = Math.Round((isUltraDense ? 4.0 : (isDense ? 6.0 : 8.0)) * Math.Clamp(zoom, 0.85, 1.4));
+            }
 
             // Scale Grafana-style bottom status bar typography harmoniously with zoom.
             double barZoom = Math.Clamp(zoom, 0.85, 1.45);
@@ -678,6 +729,29 @@ namespace vmPing.Views
             TrySaveVisualPreferences();
         }
 
+        private void CategoryStyleMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem item
+                && item.Tag is string tag
+                && Enum.TryParse(tag, out CategoryHeaderStyle style))
+            {
+                ApplicationOptions.CategoryHeaderStyle = style;
+                RefreshViewModes();
+                InvalidateProbeGridLayout();
+                TrySaveVisualPreferences();
+            }
+        }
+
+        private void ToggleOneCategoryPerPage_Click(object sender, RoutedEventArgs e)
+        {
+            ApplicationOptions.IsOneCategoryPerPageEnabled = ToggleOneCategoryPerPageMenu.IsChecked;
+            _currentPageIndex = 0;
+            _isRotationPausedByUser = false;
+            RefreshViewModes();
+            RefreshPagination(animate: false);
+            TrySaveVisualPreferences();
+        }
+
         private void ToggleCompact_Click(object sender, RoutedEventArgs e)
         {
             ApplicationOptions.IsCompactModeEnabled = ToggleCompactMenu.IsChecked;
@@ -716,7 +790,14 @@ namespace vmPing.Views
             TrySaveVisualPreferences();
         }
 
-        private bool IsPagedMode => ApplicationOptions.PageRows > 0;
+        private bool HasCategoryHeaders()
+        {
+            return _probes.Any(ProbeGrid.IsCategoryProbe);
+        }
+
+        private bool IsPagedMode =>
+            ApplicationOptions.PageRows > 0
+            || (ApplicationOptions.IsOneCategoryPerPageEnabled && HasCategoryHeaders());
 
         private int GetConfiguredColumns()
         {
@@ -839,6 +920,21 @@ namespace vmPing.Views
             }
         }
 
+        private void GridOneCategoryPerPage_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingGridControls)
+            {
+                return;
+            }
+
+            ApplicationOptions.IsOneCategoryPerPageEnabled = GridOneCategoryPerPageCheckBox.IsChecked == true;
+            _currentPageIndex = 0;
+            _isRotationPausedByUser = false;
+            RefreshViewModes();
+            RefreshPagination(animate: false);
+            TrySaveVisualPreferences();
+        }
+
         private void GridAutoRotate_Click(object sender, RoutedEventArgs e)
         {
             if (_isUpdatingGridControls)
@@ -883,16 +979,34 @@ namespace vmPing.Views
             int cols = GetConfiguredColumns();
             int rows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
 
+            bool oneCatPerPage = ApplicationOptions.IsOneCategoryPerPageEnabled;
             if (GridMenuHeaderText != null)
             {
-                GridMenuHeaderText.Text = rows > 0
-                    ? $"Grid ({cols}×{rows})"
-                    : $"Grid ({cols})";
+                if (rows > 0 && oneCatPerPage)
+                {
+                    GridMenuHeaderText.Text = $"Grid ({cols}×{rows} · Cat)";
+                }
+                else if (rows > 0)
+                {
+                    GridMenuHeaderText.Text = $"Grid ({cols}×{rows})";
+                }
+                else if (oneCatPerPage)
+                {
+                    GridMenuHeaderText.Text = $"Grid ({cols} · 1 cat/pág)";
+                }
+                else
+                {
+                    GridMenuHeaderText.Text = $"Grid ({cols})";
+                }
             }
 
             _isUpdatingGridControls = true;
             try
             {
+                if (GridOneCategoryPerPageCheckBox != null)
+                {
+                    GridOneCategoryPerPageCheckBox.IsChecked = oneCatPerPage;
+                }
                 if (GridAutoRotateCheckBox != null)
                 {
                     GridAutoRotateCheckBox.IsChecked = ApplicationOptions.IsPageRotationEnabled;
@@ -961,24 +1075,38 @@ namespace vmPing.Views
 
             if (GridMatrixPreviewText != null)
             {
+                bool oneCatPerPage = ApplicationOptions.IsOneCategoryPerPageEnabled;
                 if (previewRows <= 0)
                 {
-                    GridMatrixPreviewText.Text = $"{previewCols} cols · All on 1 page";
+                    if (oneCatPerPage && HasCategoryHeaders())
+                    {
+                        int pages = BuildCategoryPages(_probes, previewCols, 0, oneCategoryPerPage: true).Count;
+                        GridMatrixPreviewText.Text = $"{previewCols} cols · 1 cat/pág ({pages}p)";
+                    }
+                    else
+                    {
+                        GridMatrixPreviewText.Text = $"{previewCols} cols · All on 1 page";
+                    }
                 }
                 else
                 {
                     int perPage = previewCols * previewRows;
-                    int pages = BuildCategoryPages(_probes, previewCols, previewRows).Count;
-                    GridMatrixPreviewText.Text = $"{previewCols}×{previewRows} · {perPage}/pág ({pages}p)";
+                    int pages = BuildCategoryPages(_probes, previewCols, previewRows, oneCatPerPage).Count;
+                    GridMatrixPreviewText.Text = oneCatPerPage
+                        ? $"{previewCols}×{previewRows} · 1 cat ({pages}p)"
+                        : $"{previewCols}×{previewRows} · {perPage}/pág ({pages}p)";
                 }
             }
         }
 
-        private static List<List<Probe>> BuildCategoryPages(IList<Probe> probes, int columns, int rowsPerPage)
+        private static List<List<Probe>> BuildCategoryPages(
+            IList<Probe> probes,
+            int columns,
+            int rowsPerPage,
+            bool oneCategoryPerPage)
         {
             List<List<Probe>> pages = new List<List<Probe>>();
             int safeCols = Math.Max(1, columns);
-            int safeRows = Math.Max(1, rowsPerPage);
 
             if (probes == null || probes.Count == 0)
             {
@@ -1013,6 +1141,58 @@ namespace vmPing.Views
                 sections.Add((currentHeader, currentCards));
             }
 
+            if (oneCategoryPerPage)
+            {
+                foreach (var section in sections)
+                {
+                    if (section.Cards.Count == 0)
+                    {
+                        if (section.Header != null)
+                        {
+                            pages.Add(new List<Probe> { section.Header });
+                        }
+                        continue;
+                    }
+
+                    if (rowsPerPage <= 0)
+                    {
+                        List<Probe> page = new List<Probe>();
+                        if (section.Header != null)
+                        {
+                            page.Add(section.Header);
+                        }
+                        page.AddRange(section.Cards);
+                        pages.Add(page);
+                    }
+                    else
+                    {
+                        int maxCardsPerPage = Math.Max(1, rowsPerPage) * safeCols;
+                        for (int cardOffset = 0; cardOffset < section.Cards.Count; cardOffset += maxCardsPerPage)
+                        {
+                            List<Probe> page = new List<Probe>();
+                            if (section.Header != null)
+                            {
+                                page.Add(section.Header);
+                            }
+
+                            int take = Math.Min(maxCardsPerPage, section.Cards.Count - cardOffset);
+                            for (int i = 0; i < take; i++)
+                            {
+                                page.Add(section.Cards[cardOffset + i]);
+                            }
+                            pages.Add(page);
+                        }
+                    }
+                }
+
+                if (pages.Count == 0)
+                {
+                    pages.Add(new List<Probe>());
+                }
+                return pages;
+            }
+
+            int safeRows = Math.Max(1, rowsPerPage);
             List<Probe> currentPage = new List<Probe>();
             int rowsUsedOnPage = 0;
 
@@ -1074,11 +1254,12 @@ namespace vmPing.Views
         {
             int configuredCols = GetConfiguredColumns();
             int configuredRows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
+            bool oneCategoryPerPage = ApplicationOptions.IsOneCategoryPerPageEnabled && HasCategoryHeaders();
 
             _pages.Clear();
-            if (configuredRows > 0 && _probes.Count > 0)
+            if ((configuredRows > 0 || oneCategoryPerPage) && _probes.Count > 0)
             {
-                _pages.AddRange(BuildCategoryPages(_probes, configuredCols, configuredRows));
+                _pages.AddRange(BuildCategoryPages(_probes, configuredCols, configuredRows, oneCategoryPerPage));
                 _totalPages = Math.Max(1, _pages.Count);
                 _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
 
@@ -1086,7 +1267,7 @@ namespace vmPing.Views
                 ColumnCount.Tag = _totalPages > 1
                     ? configuredCols
                     : Math.Min(configuredCols, Math.Max(1, maxSectionCards));
-                PageGridRows = _totalPages > 1 ? configuredRows : 0;
+                PageGridRows = _totalPages > 1 && configuredRows > 0 ? configuredRows : 0;
             }
             else
             {
@@ -1262,6 +1443,29 @@ namespace vmPing.Views
             return down;
         }
 
+        private string GetPageCategoryLabel(int pageIndex)
+        {
+            if (pageIndex < 0 || pageIndex >= _pages.Count)
+            {
+                return string.Empty;
+            }
+
+            List<string> headers = _pages[pageIndex]
+                .Where(ProbeGrid.IsCategoryProbe)
+                .Select(p => p.CommentText)
+                .Where(text => !string.IsNullOrWhiteSpace(text))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (headers.Count != 1)
+            {
+                return string.Empty;
+            }
+
+            string label = headers[0].Trim();
+            return label.Length > 24 ? label.Substring(0, 23) + "…" : label;
+        }
+
         private void RefreshPaginationStatusBar()
         {
             if (StatusBarPaginationChip == null)
@@ -1276,7 +1480,10 @@ namespace vmPing.Views
                 return;
             }
 
-            StatusBarPageCounterText.Text = $"{_currentPageIndex + 1}/{_totalPages}";
+            string activeCategoryLabel = GetPageCategoryLabel(_currentPageIndex);
+            StatusBarPageCounterText.Text = ApplicationOptions.IsOneCategoryPerPageEnabled && !string.IsNullOrEmpty(activeCategoryLabel)
+                ? $"{_currentPageIndex + 1}/{_totalPages} · {activeCategoryLabel}"
+                : $"{_currentPageIndex + 1}/{_totalPages}";
 
             Brush accentBrush = (Brush)FindResource("Theme.Accent");
             Brush downBrush = (Brush)FindResource("Theme.Status.Accent.Down");
@@ -1291,6 +1498,10 @@ namespace vmPing.Views
                     int pageIndex = i;
                     bool isCurrent = pageIndex == _currentPageIndex;
                     int downOnPage = CountDownOnPage(pageIndex);
+                    string pageCat = GetPageCategoryLabel(pageIndex);
+                    string pageTitle = string.IsNullOrEmpty(pageCat)
+                        ? $"Página {pageIndex + 1}"
+                        : $"Página {pageIndex + 1} · {pageCat}";
 
                     Border dot = new Border
                     {
@@ -1305,8 +1516,8 @@ namespace vmPing.Views
                             : (isCurrent ? accentBrush : idleBrush),
                         Opacity = isCurrent || downOnPage > 0 ? 1.0 : 0.65,
                         ToolTip = downOnPage > 0
-                            ? $"Página {pageIndex + 1} ({downOnPage} offline)"
-                            : $"Página {pageIndex + 1}"
+                            ? $"{pageTitle} ({downOnPage} offline)"
+                            : pageTitle
                     };
                     dot.MouseLeftButtonUp += (s, e) =>
                     {

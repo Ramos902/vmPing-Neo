@@ -39,6 +39,20 @@ namespace vmPing.Controls
             set => SetValue(RowsProperty, value);
         }
 
+        public static readonly DependencyProperty SectionGapProperty = DependencyProperty.Register(
+            nameof(SectionGap),
+            typeof(double),
+            typeof(ProbeGrid),
+            new FrameworkPropertyMetadata(
+                0.0,
+                FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
+
+        public double SectionGap
+        {
+            get => (double)GetValue(SectionGapProperty);
+            set => SetValue(SectionGapProperty, value);
+        }
+
         private sealed class LayoutBand
         {
             public bool IsHeader;
@@ -152,13 +166,19 @@ namespace vmPing.Controls
                 : Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Math.Max(1, totalCardCount))));
 
             double availWidth = double.IsInfinity(availableSize.Width) ? 800.0 : availableSize.Width;
+            double sectionGap = Math.Max(0.0, SectionGap);
             double totalHeaderHeight = 0.0;
             int totalCardRows = 0;
 
-            foreach (LayoutBand band in bands)
+            for (int b = 0; b < bands.Count; b++)
             {
+                LayoutBand band = bands[b];
                 if (band.IsHeader)
                 {
+                    if (b > 0)
+                    {
+                        totalHeaderHeight += sectionGap;
+                    }
                     band.Header.Measure(new Size(availWidth, double.PositiveInfinity));
                     totalHeaderHeight += band.Header.DesiredSize.Height;
                 }
@@ -222,12 +242,18 @@ namespace vmPing.Controls
             double widthPx = arrangeSize.Width * dpi.DpiScaleX;
             double heightPx = arrangeSize.Height * dpi.DpiScaleY;
 
+            double sectionGapPx = Math.Round(Math.Max(0.0, SectionGap) * dpi.DpiScaleY);
             double totalHeaderHeightPx = 0.0;
             int totalCardRows = 0;
-            foreach (LayoutBand band in bands)
+            for (int b = 0; b < bands.Count; b++)
             {
+                LayoutBand band = bands[b];
                 if (band.IsHeader)
                 {
+                    if (b > 0)
+                    {
+                        totalHeaderHeightPx += sectionGapPx;
+                    }
                     totalHeaderHeightPx += Math.Round(band.Header.DesiredSize.Height * dpi.DpiScaleY);
                 }
                 else
@@ -244,10 +270,15 @@ namespace vmPing.Controls
             double headersSoFarPx = 0.0;
             int cardRowOffset = 0;
 
-            foreach (LayoutBand band in bands)
+            for (int b = 0; b < bands.Count; b++)
             {
+                LayoutBand band = bands[b];
                 if (band.IsHeader)
                 {
+                    if (b > 0)
+                    {
+                        headersSoFarPx += sectionGapPx;
+                    }
                     double headerHeightPx = Math.Round(band.Header.DesiredSize.Height * dpi.DpiScaleY);
                     double topPx = Math.Round(headersSoFarPx + (cardRowOffset * cardsAreaHeightPx / effectiveCardRows));
                     band.Header.Arrange(new Rect(

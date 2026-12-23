@@ -88,6 +88,8 @@ namespace vmPing.Configuration
         public static bool IsStatusBarVisible { get; set; } = true;
         public static int UiZoomPercent { get; set; } = 100;
         public static bool IsIndividualStartStopVisible { get; set; } = false;
+        public static CategoryHeaderStyle CategoryHeaderStyle { get; set; } = CategoryHeaderStyle.Banner;
+        public static bool IsOneCategoryPerPageEnabled { get; set; } = false;
         public static int PageRows { get; set; } = 0;
         public static bool IsPageRotationEnabled { get; set; } = true;
         public static int PageRotationIntervalSeconds { get; set; } = 15;
@@ -171,6 +173,8 @@ namespace vmPing.Configuration
             IsStatusBarVisible = true;
             UiZoomPercent = 100;
             IsIndividualStartStopVisible = false;
+            CategoryHeaderStyle = CategoryHeaderStyle.Banner;
+            IsOneCategoryPerPageEnabled = false;
             PageRows = 0;
             IsPageRotationEnabled = true;
             PageRotationIntervalSeconds = 15;

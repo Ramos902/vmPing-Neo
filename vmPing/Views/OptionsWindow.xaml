@@ -1101,6 +1101,22 @@
                                 Turn this off to hide the Ping/Stop button on each card and give hostnames more room. You can still Start/Stop any single host from its right-click menu or press Enter on a new card.
                             </Label>
                         </DockPanel>
+                        <!-- Category header visual style -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="0,12,0,0">
+                            <TextBlock Text="Category header style:"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+                            <ComboBox Name="CategoryHeaderStyleCombo"
+                                      Width="230"
+                                      VerticalAlignment="Center">
+                                <ComboBoxItem Content="Banner + Accent Bar (Recommended)"/>
+                                <ComboBoxItem Content="Bold Title + Thick Line"/>
+                                <ComboBoxItem Content="Minimal (Thin Line)"/>
+                            </ComboBox>
+                        </StackPanel>
 
                         <!-- Grid & Rotating Pages -->
                         <TextBlock DockPanel.Dock="Top"
@@ -1124,6 +1140,14 @@
                                        VerticalAlignment="Center"
                                        Margin="8,0,0,0"/>
                         </StackPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,8">
+                            <CheckBox DockPanel.Dock="Left"
+                                      Name="IsOneCategoryPerPageEnabled"
+                                      Content="Show 1 category per page (rotating pages)"/>
+                            <Label DockPanel.Dock="Left" Style="{StaticResource LabelToolTip}" Tag="1 category per page">
+                                Start each category on its own page so sections are never mixed on screen. Large categories still split across pages when Rows per page is greater than 0.
+                            </Label>
+                        </DockPanel>
                         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,2,0,8">
                             <CheckBox DockPanel.Dock="Left"
                                       Name="IsPageRotationEnabled"

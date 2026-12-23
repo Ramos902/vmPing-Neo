@@ -259,6 +259,8 @@ namespace vmPing.Views
             IsPingLogVisible.IsChecked = ApplicationOptions.IsPingLogVisible;
             IsHostIpVisible.IsChecked = ApplicationOptions.IsHostIpVisible;
             IsIndividualStartStopVisible.IsChecked = ApplicationOptions.IsIndividualStartStopVisible;
+            CategoryHeaderStyleCombo.SelectedIndex = Math.Clamp((int)ApplicationOptions.CategoryHeaderStyle, 0, 2);
+            IsOneCategoryPerPageEnabled.IsChecked = ApplicationOptions.IsOneCategoryPerPageEnabled;
             PageRowsBox.Text = Math.Clamp(ApplicationOptions.PageRows, 0, 10).ToString();
             IsPageRotationEnabled.IsChecked = ApplicationOptions.IsPageRotationEnabled;
             PageRotationIntervalBox.Text = Math.Clamp(ApplicationOptions.PageRotationIntervalSeconds, 3, 3600).ToString();
@@ -812,6 +814,13 @@ namespace vmPing.Views
             ApplicationOptions.IsPingLogVisible = IsPingLogVisible.IsChecked == true;
             ApplicationOptions.IsHostIpVisible = IsHostIpVisible.IsChecked == true;
             ApplicationOptions.IsIndividualStartStopVisible = IsIndividualStartStopVisible.IsChecked == true;
+            ApplicationOptions.CategoryHeaderStyle = CategoryHeaderStyleCombo.SelectedIndex switch
+            {
+                1 => CategoryHeaderStyle.BoldLine,
+                2 => CategoryHeaderStyle.Minimal,
+                _ => CategoryHeaderStyle.Banner
+            };
+            ApplicationOptions.IsOneCategoryPerPageEnabled = IsOneCategoryPerPageEnabled.IsChecked == true;
             ApplicationOptions.PageRows = int.Parse(PageRowsBox.Text);
             ApplicationOptions.IsPageRotationEnabled = IsPageRotationEnabled.IsChecked == true;
             ApplicationOptions.PageRotationIntervalSeconds = int.Parse(PageRotationIntervalBox.Text);
