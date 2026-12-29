@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -54,6 +56,7 @@ namespace vmPing.Views
         private bool _isRotationPausedByUser;
         private int _hoverGridCols;
         private int _hoverGridRows;
+        private CancellationTokenSource _favoriteLoadCts;
 
         public static readonly DependencyProperty IsDownPulseEnabledProperty =
             DependencyProperty.Register(
@@ -200,12 +203,12 @@ namespace vmPing.Views
             ProbeItemsControl.ItemsSource = _visibleProbes;
         }
 
-        private void Window_Loaded(object sender, RoutedEventArgs e)
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            // Set initial ColumnCount slider value.
-            ColumnCount.Value = ApplicationOptions.InitialColumnCount > 0
+            // Set initial ColumnCount slider value without triggering premature layout rebuilds.
+            SetColumnCountSliderSilently(ApplicationOptions.InitialColumnCount > 0
                 ? ApplicationOptions.InitialColumnCount
-                : 2;
+                : 2);
 
             // Parse command line arguments. Get any host addresses entered on command line.
             List<string> cliHosts = CommandLine.ParseArguments();
@@ -213,43 +216,44 @@ namespace vmPing.Views
             // Add initial probes.
             if (cliHosts.Count > 0)
             {
-                // Host addresses were entered on the command line.
-                // Add addresses to probe collection and begin pinging.
-                AddProbe(cliHosts.Count);
-                for (int i = 0; i < cliHosts.Count; ++i)
-                {
-                    _probes[i].HostLine = cliHosts[i];
-                    _probes[i].StartStop();
-                }
+                bool showOverlay = cliHosts.Count >= 8;
+                await LoadHostListAsync(
+                    title: "Carregando hosts...",
+                    hostLines: cliHosts,
+                    columnCount: (int)ColumnCount.Value,
+                    favoriteTitle: null,
+                    showOverlay: showOverlay);
             }
             else
             {
-                // No addresses entered on the command line.
-                // Add initial blank probes.
-                AddProbe(
-                    (ApplicationOptions.InitialProbeCount > 0)
-                        ? ApplicationOptions.InitialProbeCount
-                        : 2);
+                bool startWithFavorite = ApplicationOptions.InitialStartMode == StartMode.Favorite
+                    && !string.IsNullOrWhiteSpace(ApplicationOptions.InitialFavorite);
 
-                // Determine startup mode.
-                switch (ApplicationOptions.InitialStartMode)
+                if (startWithFavorite)
                 {
-                    case StartMode.MultiInput:
+                    await LoadFavoriteAsync(ApplicationOptions.InitialFavorite, showOverlay: true);
+                }
+                else
+                {
+                    // No addresses entered on the command line.
+                    // Add initial blank probes.
+                    AddProbe(
+                        (ApplicationOptions.InitialProbeCount > 0)
+                            ? ApplicationOptions.InitialProbeCount
+                            : 2);
+
+                    if (ApplicationOptions.InitialStartMode == StartMode.MultiInput)
+                    {
                         RefreshColumnCount();
                         MultiInputWindowExecute(null, null);
-                        break;
-                    case StartMode.Favorite:
-                        if (ApplicationOptions.InitialFavorite != null
-                            && !string.IsNullOrWhiteSpace(ApplicationOptions.InitialFavorite))
-                        {
-                            LoadFavorite(ApplicationOptions.InitialFavorite);
-                        }
-                        break;
+                    }
+                    else
+                    {
+                        RefreshColumnCount();
+                        RefreshResponsiveCardLayout();
+                    }
                 }
             }
-
-            RefreshColumnCount();
-            RefreshResponsiveCardLayout();
 
             if (CommandLine.HasFullScreenArgument() && WindowState != WindowState.Minimized)
             {
@@ -260,6 +264,335 @@ namespace vmPing.Views
             if (WindowState == WindowState.Minimized && ApplicationOptions.IsMinimizeToTrayEnabled)
             {
                 HideToTray();
+            }
+        }
+
+        private void SetColumnCountSliderSilently(int value)
+        {
+            if (ColumnCount == null)
+            {
+                return;
+            }
+
+            double clamped = Math.Max(ColumnCount.Minimum, Math.Min(ColumnCount.Maximum, value));
+            _isUpdatingGridControls = true;
+            try
+            {
+                ColumnCount.Value = clamped;
+            }
+            finally
+            {
+                _isUpdatingGridControls = false;
+            }
+        }
+
+        private Storyboard GetLoadingRadarStoryboard()
+        {
+            return StartupLoadingOverlay?.Resources["LoadingRadarStoryboard"] as Storyboard;
+        }
+
+        private void ShowLoadingOverlay(string title, string subtitle, string counterText, double percent = 0)
+        {
+            if (StartupLoadingOverlay == null)
+            {
+                return;
+            }
+
+            StartupLoadingOverlay.BeginAnimation(OpacityProperty, null);
+            LoadingCardScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            LoadingCardScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            LoadingCardTranslateTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            LoadingProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+
+            LoadingOverlayTitle.Text = title;
+            LoadingOverlaySubtitle.Text = subtitle;
+            LoadingOverlayCounterText.Text = counterText;
+            double clamped = Math.Max(0, Math.Min(100, percent));
+            LoadingProgressScale.ScaleX = clamped / 100.0;
+            LoadingOverlayPercentText.Text = $"{(int)Math.Round(clamped)}%";
+
+            StartupLoadingOverlay.Visibility = Visibility.Visible;
+
+            // Smooth entrance: backdrop fades in while card glides gently up and scales to 1.0.
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            StartupLoadingOverlay.BeginAnimation(
+                OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+            LoadingCardScaleTransform.BeginAnimation(
+                ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+            LoadingCardScaleTransform.BeginAnimation(
+                ScaleTransform.ScaleYProperty,
+                new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+            LoadingCardTranslateTransform.BeginAnimation(
+                TranslateTransform.YProperty,
+                new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+
+            GetLoadingRadarStoryboard()?.Begin(this, isControllable: true);
+        }
+
+        private void UpdateLoadingOverlay(string subtitle, string counterText, double percent)
+        {
+            if (StartupLoadingOverlay == null || StartupLoadingOverlay.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
+            LoadingOverlaySubtitle.Text = subtitle;
+            LoadingOverlayCounterText.Text = counterText;
+
+            double clamped = Math.Max(0, Math.Min(100, percent));
+            LoadingOverlayPercentText.Text = $"{(int)Math.Round(clamped)}%";
+
+            var barAnim = new DoubleAnimation(clamped / 100.0, TimeSpan.FromMilliseconds(160))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            LoadingProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty, barAnim);
+        }
+
+        private async Task HideLoadingOverlayAsync()
+        {
+            if (StartupLoadingOverlay == null || StartupLoadingOverlay.Visibility != Visibility.Visible)
+            {
+                RestoreProbeGridOpacity();
+                return;
+            }
+
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var fadeOut = new DoubleAnimation(StartupLoadingOverlay.Opacity, 0, TimeSpan.FromMilliseconds(280))
+            {
+                EasingFunction = ease
+            };
+            var cardLift = new DoubleAnimation(0, -10, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = ease
+            };
+            var cardShrinkX = new DoubleAnimation(1.0, 0.97, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = ease
+            };
+            var cardShrinkY = new DoubleAnimation(1.0, 0.97, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = ease
+            };
+
+            // Cross-fade the mounted grid smoothly into full visibility as the overlay lifts.
+            if (ProbeItemsControl != null && ProbeItemsControl.Opacity < 0.99)
+            {
+                var gridFadeIn = new DoubleAnimation(ProbeItemsControl.Opacity, 1.0, TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = ease
+                };
+                ProbeItemsControl.BeginAnimation(OpacityProperty, gridFadeIn);
+            }
+
+            var tcs = new TaskCompletionSource<bool>();
+            fadeOut.Completed += (s, args) => tcs.TrySetResult(true);
+            StartupLoadingOverlay.BeginAnimation(OpacityProperty, fadeOut);
+            LoadingCardTranslateTransform.BeginAnimation(TranslateTransform.YProperty, cardLift);
+            LoadingCardScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, cardShrinkX);
+            LoadingCardScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, cardShrinkY);
+            await tcs.Task;
+
+            GetLoadingRadarStoryboard()?.Stop(this);
+            StartupLoadingOverlay.Visibility = Visibility.Collapsed;
+            StartupLoadingOverlay.BeginAnimation(OpacityProperty, null);
+            StartupLoadingOverlay.Opacity = 0;
+            RestoreProbeGridOpacity();
+        }
+
+        private void RestoreProbeGridOpacity()
+        {
+            if (ProbeItemsControl != null)
+            {
+                ProbeItemsControl.BeginAnimation(OpacityProperty, null);
+                ProbeItemsControl.Opacity = 1.0;
+            }
+        }
+
+        private async Task LoadHostListAsync(
+            string title,
+            IReadOnlyList<string> hostLines,
+            int columnCount,
+            string favoriteTitle,
+            bool showOverlay,
+            CancellationToken token = default)
+        {
+            int totalItems = hostLines.Count;
+            int hostCount = hostLines.Count(h => !string.IsNullOrWhiteSpace(h) && !h.TrimStart().StartsWith("#"));
+            int displayTotal = hostCount > 0 ? hostCount : totalItems;
+
+            if (showOverlay && StartupLoadingOverlay?.Visibility != Visibility.Visible)
+            {
+                ShowLoadingOverlay(
+                    title,
+                    "Preparando monitoramento...",
+                    displayTotal > 0 ? $"0 / {displayTotal} hosts" : "Preparando...",
+                    6);
+                await Dispatcher.Yield(DispatcherPriority.Render);
+            }
+
+            try
+            {
+                RemoveAllProbes();
+
+                if (showOverlay && ProbeItemsControl != null)
+                {
+                    ProbeItemsControl.BeginAnimation(OpacityProperty, null);
+                    ProbeItemsControl.Opacity = 0.25;
+                }
+
+                if (totalItems < 1)
+                {
+                    _probes.Add(new Probe());
+                }
+                else
+                {
+                    // Phase 1 (10% -> 28%): Build Probe models in batches without flooding WPF visuals.
+                    const int ModelBatchSize = 35;
+                    for (int i = 0; i < totalItems; i += ModelBatchSize)
+                    {
+                        token.ThrowIfCancellationRequested();
+
+                        int end = Math.Min(i + ModelBatchSize, totalItems);
+                        for (int j = i; j < end; ++j)
+                        {
+                            _probes.Add(new Probe { HostLine = hostLines[j] });
+                        }
+
+                        if (showOverlay)
+                        {
+                            double ratio = end / (double)totalItems;
+                            double percent = 10.0 + (ratio * 18.0);
+                            int shownCount = (int)Math.Round(displayTotal * ratio);
+                            UpdateLoadingOverlay(
+                                "Organizando hosts...",
+                                $"{shownCount} / {displayTotal} hosts",
+                                percent);
+                            await Dispatcher.Yield(DispatcherPriority.Background);
+                        }
+                    }
+                }
+
+                token.ThrowIfCancellationRequested();
+
+                // Compute final columns, pages and responsive sizing BEFORE mounting any visual cards
+                // so every card is instantiated once at its exact final dimensions (zero re-layout hitch).
+                SetColumnCountSliderSilently(columnCount > 0 ? columnCount : (int)ColumnCount.Value);
+                ComputePaginationLayout();
+                LoadedFavoriteTitle = favoriteTitle;
+
+                List<Probe> pageItems = _pages.Count > 0 && _currentPageIndex >= 0 && _currentPageIndex < _pages.Count
+                    ? _pages[_currentPageIndex]
+                    : new List<Probe>();
+
+                RefreshGridPanelVisuals();
+                RefreshCameraMenuState();
+                RefreshPaginationStatusBar();
+                RefreshResponsiveCardLayout(pageItems);
+                UpdatePageRotationTimer();
+
+                if (IsCurrentPageCameraPage && _cameraPages.Count > 0)
+                {
+                    SyncActivePageContent(animate: false, direction: 0);
+                }
+                else
+                {
+                    if (CameraPageContainer != null)
+                    {
+                        CameraPageContainer.Visibility = Visibility.Collapsed;
+                    }
+                    if (ProbeItemsControl != null)
+                    {
+                        ProbeItemsControl.Visibility = Visibility.Visible;
+                    }
+                    UpdateVisibleCamerasForCurrentPage();
+
+                    // Phase 2 (30% -> 88%): Stream visible visual cards in small chunks so each frame
+                    // stays short (~8-14ms) and the radar/shimmer/progress animations stay silky smooth.
+                    _visibleProbes.Clear();
+                    int visualTotal = pageItems.Count;
+                    const int VisualBatchSize = 6;
+
+                    for (int i = 0; i < visualTotal; i += VisualBatchSize)
+                    {
+                        token.ThrowIfCancellationRequested();
+
+                        int end = Math.Min(i + VisualBatchSize, visualTotal);
+                        for (int j = i; j < end; ++j)
+                        {
+                            _visibleProbes.Add(pageItems[j]);
+                        }
+
+                        if (showOverlay && visualTotal > 0)
+                        {
+                            double ratio = end / (double)visualTotal;
+                            double percent = 30.0 + (ratio * 58.0);
+                            int shownCount = (int)Math.Round(displayTotal * ratio);
+                            string label = visualTotal < totalItems
+                                ? $"Montando painel ({end}/{visualTotal} visíveis)..."
+                                : "Montando cartões no painel...";
+                            UpdateLoadingOverlay(
+                                label,
+                                $"{shownCount} / {displayTotal} hosts",
+                                percent);
+                            await Dispatcher.Yield(DispatcherPriority.Background);
+                        }
+                    }
+
+                    InvalidateProbeGridLayout();
+                }
+
+                // Phase 3 (88% -> 100%): Start ICMP/TCP probing in staggered batches after visuals are built
+                // so ping replies don't contend with WPF DataTemplate creation.
+                if (totalItems > 0)
+                {
+                    const int StartBatchSize = 18;
+                    for (int i = 0; i < _probes.Count; i += StartBatchSize)
+                    {
+                        token.ThrowIfCancellationRequested();
+
+                        int end = Math.Min(i + StartBatchSize, _probes.Count);
+                        for (int j = i; j < end; ++j)
+                        {
+                            _probes[j].StartStop();
+                        }
+
+                        if (showOverlay)
+                        {
+                            double percent = 88.0 + (end * 12.0 / _probes.Count);
+                            UpdateLoadingOverlay(
+                                "Iniciando monitoramento...",
+                                $"{displayTotal} / {displayTotal} hosts",
+                                percent);
+                            await Dispatcher.Yield(DispatcherPriority.Background);
+                        }
+                    }
+                }
+
+                if (showOverlay)
+                {
+                    UpdateLoadingOverlay(
+                        "Painel pronto",
+                        $"{displayTotal} hosts prontos",
+                        100);
+                    // Let the progress bar finish its smooth glide to 100% before lifting the overlay.
+                    await Task.Delay(150, token);
+                    await HideLoadingOverlayAsync();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Another favorite load superseded this one; leave the new load in control of the overlay.
+            }
+            catch
+            {
+                if (showOverlay)
+                {
+                    await HideLoadingOverlayAsync();
+                }
+                throw;
             }
         }
 
@@ -414,17 +747,18 @@ namespace vmPing.Views
         /// Dynamically scales card padding, typography, chart height, and optional sections
         /// based on each card's actual cell dimensions so text and stats never clip.
         /// </summary>
-        private void RefreshResponsiveCardLayout()
+        private void RefreshResponsiveCardLayout(IList<Probe> layoutItemsOverride = null)
         {
             if (ProbeItemsControl == null)
             {
                 return;
             }
 
+            IList<Probe> layoutItems = layoutItemsOverride ?? _visibleProbes;
             int columns = ColumnCount?.Tag is int tagCols && tagCols > 0
                 ? tagCols
-                : Math.Max(1, Math.Min(Math.Max(1, _visibleProbes.Count), (int)(ColumnCount?.Value ?? 2)));
-            ProbeGrid.AnalyzeLayout(_visibleProbes, columns, out int visibleCardRows, out int visibleHeaders, out _);
+                : Math.Max(1, Math.Min(Math.Max(1, layoutItems.Count), (int)(ColumnCount?.Value ?? 2)));
+            ProbeGrid.AnalyzeLayout(layoutItems, columns, out int visibleCardRows, out int visibleHeaders, out _);
             int rows = PageGridRows > 0
                 ? Math.Max(PageGridRows, visibleCardRows)
                 : Math.Max(1, visibleCardRows);
@@ -1403,7 +1737,7 @@ namespace vmPing.Views
             return pages;
         }
 
-        private void RefreshPagination(bool animate, int direction = 0)
+        private void ComputePaginationLayout()
         {
             int configuredCols = GetConfiguredColumns();
             int configuredRows = Math.Clamp(ApplicationOptions.PageRows, 0, 10);
@@ -1447,7 +1781,11 @@ namespace vmPing.Views
                 _totalPages = Math.Max(1, _pages.Count);
                 _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
             }
+        }
 
+        private void RefreshPagination(bool animate, int direction = 0)
+        {
+            ComputePaginationLayout();
             SyncActivePageContent(animate, direction);
             InvalidateProbeGridLayout();
             UpdatePageRotationTimer();
@@ -3380,27 +3718,49 @@ namespace vmPing.Views
 
         public void LoadFavorite(string favoriteTitle)
         {
-            RemoveAllProbes();
+            _ = LoadFavoriteAsync(favoriteTitle, showOverlay: true);
+        }
 
-            Favorite favorite = Favorite.Load(favoriteTitle);
-            if (favorite.Hostnames.Count < 1)
+        public async Task LoadFavoriteAsync(string favoriteTitle, bool showOverlay)
+        {
+            _favoriteLoadCts?.Cancel();
+            _favoriteLoadCts?.Dispose();
+            var cts = new CancellationTokenSource();
+            _favoriteLoadCts = cts;
+            CancellationToken token = cts.Token;
+
+            if (showOverlay)
             {
-                AddProbe();
-            }
-            else
-            {
-                AddProbe(numberOfProbes: favorite.Hostnames.Count);
-                for (int i = 0; i < favorite.Hostnames.Count; ++i)
-                {
-                    _probes[i].HostLine = favorite.Hostnames[i];
-                    _probes[i].StartStop();
-                }
+                ShowLoadingOverlay(
+                    title: favoriteTitle,
+                    subtitle: "Lendo configuração...",
+                    counterText: "Preparando lista...",
+                    percent: 5);
+                await Dispatcher.Yield(DispatcherPriority.Render);
             }
 
-            ColumnCount.Value = 1;  // Ensure window's grid column binding is updated, if needed.
-            ColumnCount.Value = favorite.ColumnCount;
-            RefreshPagination(animate: false);
-            LoadedFavoriteTitle = favoriteTitle;
+            Favorite favorite;
+            try
+            {
+                favorite = await Task.Run(() => Favorite.Load(favoriteTitle), token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await LoadHostListAsync(
+                title: favoriteTitle,
+                hostLines: favorite.Hostnames,
+                columnCount: favorite.ColumnCount,
+                favoriteTitle: favoriteTitle,
+                showOverlay: showOverlay,
+                token: token);
         }
 
         private void ReloadActiveFavoriteIfChanged()
@@ -4060,6 +4420,9 @@ namespace vmPing.Views
             }
             else
             {
+                _favoriteLoadCts?.Cancel();
+                _favoriteLoadCts?.Dispose();
+                _favoriteLoadCts = null;
                 _statusBarTimer.Stop();
                 _pageRotationTimer.Stop();
                 _cameraMonitorService?.Dispose();

@@ -2325,5 +2325,313 @@
                 </Grid>
             </DockPanel>
         </Border>
+
+        <!-- Startup / Favorite Loading Overlay -->
+        <Grid x:Name="StartupLoadingOverlay"
+              Grid.Row="0"
+              Grid.RowSpan="3"
+              Panel.ZIndex="1000"
+              Visibility="Collapsed"
+              Opacity="0"
+              IsHitTestVisible="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.75" RadiusY="0.75">
+                    <GradientStop Color="#A80C121D" Offset="0.0"/>
+                    <GradientStop Color="#D6070A10" Offset="1.0"/>
+                </RadialGradientBrush>
+            </Grid.Background>
+            <Grid.Resources>
+                <Storyboard x:Key="LoadingRadarStoryboard">
+                    <!-- Sonar Wave 1 -->
+                    <DoubleAnimation Storyboard.TargetName="RadarWave1"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                     From="0.35" To="1.18" Duration="0:0:1.8"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="RadarWave1"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                     From="0.35" To="1.18" Duration="0:0:1.8"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RadarWave1"
+                                                   Storyboard.TargetProperty="Opacity"
+                                                   Duration="0:0:1.8"
+                                                   RepeatBehavior="Forever">
+                        <EasingDoubleKeyFrame KeyTime="0:0:0.0" Value="0.0"/>
+                        <EasingDoubleKeyFrame KeyTime="0:0:0.18" Value="0.72"/>
+                        <EasingDoubleKeyFrame KeyTime="0:0:1.8" Value="0.0">
+                            <EasingDoubleKeyFrame.EasingFunction>
+                                <CubicEase EasingMode="EaseOut"/>
+                            </EasingDoubleKeyFrame.EasingFunction>
+                        </EasingDoubleKeyFrame>
+                    </DoubleAnimationUsingKeyFrames>
+
+                    <!-- Sonar Wave 2 (staggered 180 deg out of phase) -->
+                    <DoubleAnimation Storyboard.TargetName="RadarWave2"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                     BeginTime="0:0:0.9"
+                                     From="0.35" To="1.18" Duration="0:0:1.8"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="RadarWave2"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                     BeginTime="0:0:0.9"
+                                     From="0.35" To="1.18" Duration="0:0:1.8"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RadarWave2"
+                                                   Storyboard.TargetProperty="Opacity"
+                                                   BeginTime="0:0:0.9"
+                                                   Duration="0:0:1.8"
+                                                   RepeatBehavior="Forever">
+                        <EasingDoubleKeyFrame KeyTime="0:0:0.0" Value="0.0"/>
+                        <EasingDoubleKeyFrame KeyTime="0:0:0.18" Value="0.72"/>
+                        <EasingDoubleKeyFrame KeyTime="0:0:1.8" Value="0.0">
+                            <EasingDoubleKeyFrame.EasingFunction>
+                                <CubicEase EasingMode="EaseOut"/>
+                            </EasingDoubleKeyFrame.EasingFunction>
+                        </EasingDoubleKeyFrame>
+                    </DoubleAnimationUsingKeyFrames>
+
+                    <!-- Smooth Orbital Ring Sweep -->
+                    <DoubleAnimation Storyboard.TargetName="RadarOrbitContainer"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                     From="0" To="360" Duration="0:0:1.35"
+                                     RepeatBehavior="Forever"/>
+
+                    <!-- Subtle Core Glow Breathing -->
+                    <DoubleAnimation Storyboard.TargetName="RadarCoreGlow"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                     From="0.88" To="1.18" Duration="0:0:0.9"
+                                     AutoReverse="True"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <SineEase EasingMode="EaseInOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="RadarCoreGlow"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                     From="0.88" To="1.18" Duration="0:0:0.9"
+                                     AutoReverse="True"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <SineEase EasingMode="EaseInOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+
+                    <!-- Continuous Light Shimmer Across Progress Bar -->
+                    <DoubleAnimation Storyboard.TargetName="LoadingProgressShimmer"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                     From="-120" To="380" Duration="0:0:1.35"
+                                     RepeatBehavior="Forever">
+                        <DoubleAnimation.EasingFunction>
+                            <SineEase EasingMode="EaseInOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+            </Grid.Resources>
+
+            <Border x:Name="LoadingOverlayCard"
+                    Width="396"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource Theme.Card.Background}"
+                    BorderBrush="{DynamicResource Theme.Card.Border}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="LoadingCardScaleTransform" ScaleX="0.94" ScaleY="0.94"/>
+                        <TranslateTransform x:Name="LoadingCardTranslateTransform" Y="12"/>
+                    </TransformGroup>
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="36"
+                                      ShadowDepth="10"
+                                      Opacity="0.5"
+                                      Color="#000000"/>
+                </Border.Effect>
+
+                <Border CornerRadius="15" ClipToBounds="True">
+                    <StackPanel>
+                        <!-- Subtle Top Accent Ribbon -->
+                        <Border Height="3" Background="{DynamicResource Theme.Accent}" Opacity="0.9"/>
+
+                        <StackPanel Margin="26,22,26,22">
+                            <!-- Top Row: Radar Pulse Emblem + Title/Status -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Radar / Ping Pulse Emblem -->
+                                <Grid Grid.Column="0" Width="56" Height="56" VerticalAlignment="Center">
+                                    <!-- Expanding Sonar Ring 1 -->
+                                    <Ellipse x:Name="RadarWave1"
+                                             Width="48" Height="48"
+                                             Stroke="{DynamicResource Theme.Accent}"
+                                             StrokeThickness="1.6"
+                                             Opacity="0"
+                                             RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform ScaleX="0.35" ScaleY="0.35"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+
+                                    <!-- Expanding Sonar Ring 2 -->
+                                    <Ellipse x:Name="RadarWave2"
+                                             Width="48" Height="48"
+                                             Stroke="{DynamicResource Theme.Accent}"
+                                             StrokeThickness="1.6"
+                                             Opacity="0"
+                                             RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform ScaleX="0.35" ScaleY="0.35"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+
+                                    <!-- Static Track Ring -->
+                                    <Ellipse Width="42" Height="42"
+                                             Stroke="{DynamicResource Theme.Panel.Border}"
+                                             StrokeThickness="1.5"
+                                             Opacity="0.7"/>
+
+                                    <!-- Rotating Orbital Arc (fixed 42x42 container keeps rotation dead-center) -->
+                                    <Grid x:Name="RadarOrbitContainer" Width="42" Height="42" RenderTransformOrigin="0.5,0.5">
+                                        <Grid.RenderTransform>
+                                            <RotateTransform Angle="0"/>
+                                        </Grid.RenderTransform>
+                                        <Path Data="M 21,2 A 19,19 0 0 1 38.85,27.5"
+                                              Stretch="None"
+                                              Stroke="{DynamicResource Theme.Accent}"
+                                              StrokeThickness="2.2"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"/>
+                                    </Grid>
+
+                                    <!-- Central Breathing Halo -->
+                                    <Ellipse x:Name="RadarCoreGlow"
+                                             Width="22" Height="22"
+                                             Fill="{DynamicResource Theme.Accent}"
+                                             Opacity="0.22"
+                                             RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+
+                                    <!-- Solid Core Node + Highlight -->
+                                    <Ellipse Width="11" Height="11"
+                                             Fill="{DynamicResource Theme.Accent}"/>
+                                    <Ellipse Width="4" Height="4"
+                                             Fill="#FFFFFF"
+                                             Opacity="0.85"/>
+                                </Grid>
+
+                                <!-- Title & Live Phase -->
+                                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                        <TextBlock Text="VMPING-NEO"
+                                                   FontFamily="Segoe UI"
+                                                   FontSize="9.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource Theme.Accent}"/>
+                                        <TextBlock Text="  •  MONITORAMENTO"
+                                                   FontFamily="Segoe UI"
+                                                   FontSize="9.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Theme.Text.Secondary}"
+                                                   Opacity="0.75"/>
+                                    </StackPanel>
+
+                                    <TextBlock x:Name="LoadingOverlayTitle"
+                                               Text="Carregando hosts..."
+                                               FontFamily="Segoe UI"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Theme.Text}"
+                                               TextTrimming="CharacterEllipsis"/>
+
+                                    <TextBlock x:Name="LoadingOverlaySubtitle"
+                                               Text="Preparando monitoramento..."
+                                               Margin="0,3,0,0"
+                                               FontFamily="Segoe UI"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Theme.Text.Secondary}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Smooth GPU-Scaled Progress Track with Shimmer -->
+                            <Border Height="8"
+                                    Margin="0,18,0,0"
+                                    CornerRadius="4"
+                                    Background="{DynamicResource Theme.Panel.Border}"
+                                    ClipToBounds="True">
+                                <Grid>
+                                    <Border x:Name="LoadingProgressFill"
+                                            CornerRadius="4"
+                                            Background="{DynamicResource Theme.Accent}"
+                                            RenderTransformOrigin="0,0.5">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform x:Name="LoadingProgressScale" ScaleX="0"/>
+                                        </Border.RenderTransform>
+                                    </Border>
+
+                                    <Rectangle x:Name="LoadingProgressShimmer"
+                                               Width="110"
+                                               HorizontalAlignment="Left"
+                                               IsHitTestVisible="False">
+                                        <Rectangle.RenderTransform>
+                                            <TranslateTransform X="-120"/>
+                                        </Rectangle.RenderTransform>
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00FFFFFF" Offset="0.0"/>
+                                                <GradientStop Color="#70FFFFFF" Offset="0.5"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1.0"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                </Grid>
+                            </Border>
+
+                            <!-- Bottom Telemetry Counter + Percentage -->
+                            <DockPanel Margin="0,9,0,0">
+                                <TextBlock x:Name="LoadingOverlayPercentText"
+                                           DockPanel.Dock="Right"
+                                           Text="0%"
+                                           FontFamily="Consolas"
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource Theme.Accent}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LoadingOverlayCounterText"
+                                           Text="Iniciando..."
+                                           FontFamily="Consolas"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Grid>
     </Grid>
 </Window>
