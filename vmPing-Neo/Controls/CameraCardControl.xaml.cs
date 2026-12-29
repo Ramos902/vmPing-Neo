@@ -8,6 +8,19 @@ namespace vmPing.Controls
 {
     public partial class CameraCardControl : UserControl
     {
+        public static readonly DependencyProperty IsDownPulseEnabledProperty =
+            DependencyProperty.Register(
+                nameof(IsDownPulseEnabled),
+                typeof(bool),
+                typeof(CameraCardControl),
+                new PropertyMetadata(true));
+
+        public bool IsDownPulseEnabled
+        {
+            get => (bool)GetValue(IsDownPulseEnabledProperty);
+            set => SetValue(IsDownPulseEnabledProperty, value);
+        }
+
         public event EventHandler<CameraFeed> CameraClicked;
         public event EventHandler<CameraFeed> RefreshRequested;
 

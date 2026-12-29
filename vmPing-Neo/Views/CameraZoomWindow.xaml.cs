@@ -167,9 +167,18 @@ namespace vmPing.Views
                     {
                         if (!_isClosing)
                         {
+                            ProbeStatus prevStatus = _feed.Status;
                             _feed.Status = ProbeStatus.Up;
                             _feed.StatusMessage = useHighDefinition ? "RTSP HD live" : "RTSP live";
                             HdStatusPill.Visibility = Visibility.Collapsed;
+                            if (prevStatus != ProbeStatus.Up)
+                            {
+                                DownAlertManager.UpdateCameraStatus(_feed, prevStatus, ProbeStatus.Up);
+                                if (prevStatus == ProbeStatus.Down)
+                                {
+                                    Probe.RecordExternalStatusChange(_feed.SafeAddress, _feed.Name, ProbeStatus.Up, triggerPopup: _feed.AlertOnDown);
+                                }
+                            }
                         }
                     }));
 

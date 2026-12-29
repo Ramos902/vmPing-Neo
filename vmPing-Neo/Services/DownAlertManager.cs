@@ -5,14 +5,15 @@ using System.Media;
 using System.Threading;
 using System.Windows;
 using vmPing.Configuration;
+using vmPing.Models;
 using vmPing.Probes;
 using vmPing.Views;
 
 namespace vmPing.Services
 {
     /// <summary>
-    /// Coordinates down-host tracking and configurable intermittent audio alerts
-    /// so multiple simultaneous outages produce one clean repeating alarm until all hosts recover.
+    /// Coordinates down-host and down-camera tracking and configurable intermittent audio alerts
+    /// so multiple simultaneous outages produce one clean repeating alarm until all monitored items recover.
     /// </summary>
     public static class DownAlertManager
     {
@@ -20,6 +21,7 @@ namespace vmPing.Services
 
         private static readonly object s_lock = new object();
         private static readonly HashSet<Probe> s_downProbes = new HashSet<Probe>();
+        private static readonly HashSet<string> s_downCameraIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private static Timer s_repeatTimer;
         private static SoundPlayer s_activeDownPlayer;
@@ -28,6 +30,9 @@ namespace vmPing.Services
 
         public static event EventHandler StateChanged;
         public static event EventHandler<Probe> ProbeWentDown;
+        public static event EventHandler<CameraFeed> CameraWentDown;
+
+        private static int TotalDownLocked => s_downProbes.Count + s_downCameraIds.Count;
 
         public static int DownCount
         {
@@ -35,7 +40,18 @@ namespace vmPing.Services
             {
                 lock (s_lock)
                 {
-                    return s_downProbes.Count;
+                    return TotalDownLocked;
+                }
+            }
+        }
+
+        public static int DownCameraCount
+        {
+            get
+            {
+                lock (s_lock)
+                {
+                    return s_downCameraIds.Count;
                 }
             }
         }
@@ -57,7 +73,7 @@ namespace vmPing.Services
             {
                 lock (s_lock)
                 {
-                    return s_downProbes.Count > 0
+                    return TotalDownLocked > 0
                         && ApplicationOptions.IsAudioDownAlertEnabled
                         && ApplicationOptions.IsAudioDownRepeatEnabled;
                 }
@@ -99,7 +115,7 @@ namespace vmPing.Services
                         changed = true;
                     }
 
-                    if (s_downProbes.Count == 0)
+                    if (TotalDownLocked == 0)
                     {
                         StopTimerAndSoundLocked();
                         s_isSilenced = false;
@@ -115,6 +131,151 @@ namespace vmPing.Services
             if (wentDown)
             {
                 ProbeWentDown?.Invoke(null, probe);
+            }
+        }
+
+        /// <summary>
+        /// Tracks status transitions for cameras with AlertOnDown enabled, triggering unified
+        /// audio alerts, repeating outage alarms, and automatic page-jump notifications.
+        /// </summary>
+        public static void UpdateCameraStatus(CameraFeed feed, ProbeStatus previousStatus, ProbeStatus newStatus)
+        {
+            if (feed == null || string.IsNullOrWhiteSpace(feed.Id))
+            {
+                return;
+            }
+
+            if (!feed.AlertOnDown)
+            {
+                UnregisterCamera(feed.Id);
+                return;
+            }
+
+            bool changed = false;
+            bool wentDown = false;
+            bool recoveredFromDown = false;
+            bool shouldPlayDownNow = false;
+            string soundPath = null;
+
+            lock (s_lock)
+            {
+                if (newStatus == ProbeStatus.Down)
+                {
+                    if (s_downCameraIds.Add(feed.Id))
+                    {
+                        s_isSilenced = false;
+                        changed = true;
+                        wentDown = true;
+
+                        if (ApplicationOptions.IsAudioDownAlertEnabled)
+                        {
+                            long now = Environment.TickCount64;
+                            if (now - s_lastDownSoundTicks >= ImmediateDebounceMs)
+                            {
+                                s_lastDownSoundTicks = now;
+                                shouldPlayDownNow = true;
+                                soundPath = ApplicationOptions.AudioDownFilePath;
+                            }
+
+                            EnsureTimerStateLocked(resetInterval: true);
+                        }
+                        else
+                        {
+                            StopTimerAndSoundLocked();
+                        }
+                    }
+                    else
+                    {
+                        EnsureTimerStateLocked(resetInterval: false);
+                    }
+                }
+                else if (previousStatus == ProbeStatus.Down)
+                {
+                    if (s_downCameraIds.Remove(feed.Id))
+                    {
+                        changed = true;
+                        if (newStatus == ProbeStatus.Up)
+                        {
+                            recoveredFromDown = true;
+                        }
+                    }
+
+                    if (TotalDownLocked == 0)
+                    {
+                        StopTimerAndSoundLocked();
+                        s_isSilenced = false;
+                    }
+                }
+            }
+
+            if (shouldPlayDownNow)
+            {
+                PlayDownSound(soundPath);
+            }
+            else if (recoveredFromDown)
+            {
+                PlayUpAlert();
+            }
+
+            if (changed)
+            {
+                RaiseStateChanged();
+            }
+
+            if (wentDown)
+            {
+                CameraWentDown?.Invoke(null, feed);
+            }
+        }
+
+        public static void UnregisterCamera(string cameraId)
+        {
+            if (string.IsNullOrWhiteSpace(cameraId))
+            {
+                return;
+            }
+
+            bool changed;
+            lock (s_lock)
+            {
+                changed = s_downCameraIds.Remove(cameraId);
+                if (TotalDownLocked == 0)
+                {
+                    StopTimerAndSoundLocked();
+                    s_isSilenced = false;
+                }
+            }
+
+            if (changed)
+            {
+                RaiseStateChanged();
+            }
+        }
+
+        public static void SyncActiveCameras(IEnumerable<string> activeAlertCameraIds)
+        {
+            HashSet<string> allowed = new HashSet<string>(
+                activeAlertCameraIds ?? Array.Empty<string>(),
+                StringComparer.OrdinalIgnoreCase);
+
+            bool changed = false;
+            lock (s_lock)
+            {
+                if (s_downCameraIds.Count > 0)
+                {
+                    int removed = s_downCameraIds.RemoveWhere(id => !allowed.Contains(id));
+                    changed = removed > 0;
+                    if (TotalDownLocked == 0)
+                    {
+                        StopTimerAndSoundLocked();
+                        s_isSilenced = false;
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                RaiseStateChanged();
             }
         }
 
@@ -186,7 +347,27 @@ namespace vmPing.Services
             lock (s_lock)
             {
                 changed = s_downProbes.Remove(probe);
-                if (s_downProbes.Count == 0)
+                if (TotalDownLocked == 0)
+                {
+                    StopTimerAndSoundLocked();
+                    s_isSilenced = false;
+                }
+            }
+
+            if (changed)
+            {
+                RaiseStateChanged();
+            }
+        }
+
+        public static void ClearCameras()
+        {
+            bool changed;
+            lock (s_lock)
+            {
+                changed = s_downCameraIds.Count > 0;
+                s_downCameraIds.Clear();
+                if (TotalDownLocked == 0)
                 {
                     StopTimerAndSoundLocked();
                     s_isSilenced = false;
@@ -204,8 +385,9 @@ namespace vmPing.Services
             bool changed;
             lock (s_lock)
             {
-                changed = s_downProbes.Count > 0 || s_isSilenced;
+                changed = TotalDownLocked > 0 || s_isSilenced;
                 s_downProbes.Clear();
+                s_downCameraIds.Clear();
                 s_isSilenced = false;
                 StopTimerAndSoundLocked();
             }
@@ -223,7 +405,7 @@ namespace vmPing.Services
 
             lock (s_lock)
             {
-                if (s_downProbes.Count == 0)
+                if (TotalDownLocked == 0)
                 {
                     s_isSilenced = false;
                     StopTimerAndSoundLocked();
@@ -257,7 +439,7 @@ namespace vmPing.Services
         {
             lock (s_lock)
             {
-                if (s_downProbes.Count == 0
+                if (TotalDownLocked == 0
                     || s_isSilenced
                     || !ApplicationOptions.IsAudioDownAlertEnabled
                     || !ApplicationOptions.IsAudioDownRepeatEnabled)
@@ -275,7 +457,7 @@ namespace vmPing.Services
 
         private static void EnsureTimerStateLocked(bool resetInterval)
         {
-            bool shouldRepeat = s_downProbes.Count > 0
+            bool shouldRepeat = TotalDownLocked > 0
                 && !s_isSilenced
                 && ApplicationOptions.IsAudioDownAlertEnabled
                 && ApplicationOptions.IsAudioDownRepeatEnabled;
@@ -303,7 +485,7 @@ namespace vmPing.Services
             string soundPath;
             lock (s_lock)
             {
-                if (s_downProbes.Count == 0
+                if (TotalDownLocked == 0
                     || s_isSilenced
                     || !ApplicationOptions.IsAudioDownAlertEnabled
                     || !ApplicationOptions.IsAudioDownRepeatEnabled)

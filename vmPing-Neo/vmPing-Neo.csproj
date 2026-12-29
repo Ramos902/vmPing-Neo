@@ -10,6 +10,10 @@
     <ApplicationIcon>vmPing-Neo.ico</ApplicationIcon>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
+    <!-- When publishing for a specific Windows RID, bundle only the matching native LibVLC architecture -->
+    <VlcWindowsX64Enabled Condition="'$(RuntimeIdentifier)' != '' And '$(RuntimeIdentifier)' != 'win-x64'">false</VlcWindowsX64Enabled>
+    <VlcWindowsX86Enabled Condition="'$(RuntimeIdentifier)' != '' And '$(RuntimeIdentifier)' != 'win-x86'">false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled Condition="'$(RuntimeIdentifier)' != '' And '$(RuntimeIdentifier)' != 'win-arm64'">false</VlcWindowsArm64Enabled>
   </PropertyGroup>
 
   <ItemGroup>

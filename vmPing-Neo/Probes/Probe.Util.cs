@@ -270,6 +270,62 @@ namespace vmPing.Probes
             }
         }
 
+        /// <summary>
+        /// Records a status transition from an external monitored source (such as an IP camera)
+        /// into the unified Status History log, optional popup window, and status-change log file.
+        /// </summary>
+        public static void RecordExternalStatusChange(string safeAddress, string displayName, ProbeStatus newStatus, bool triggerPopup = true)
+        {
+            StatusChange status = new StatusChange
+            {
+                Timestamp = DateTime.Now,
+                Hostname = safeAddress ?? string.Empty,
+                Alias = displayName ?? string.Empty,
+                Status = newStatus
+            };
+
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                bool shouldPopup = triggerPopup
+                    && (ApplicationOptions.PopupOption == PopupNotificationOption.Always
+                        || (ApplicationOptions.PopupOption == PopupNotificationOption.WhenMinimized
+                            && Application.Current.MainWindow != null
+                            && Application.Current.MainWindow.WindowState == WindowState.Minimized));
+                bool isNewPopup = shouldPopup && !Application.Current.Windows.OfType<PopupNotificationWindow>().Any();
+
+                if (isNewPopup)
+                {
+                    foreach (StatusChange entry in StatusChangeLog)
+                    {
+                        entry.HasStatusBeenCleared = true;
+                    }
+                }
+
+                StatusChangeLog.Add(status);
+
+                if (isNewPopup)
+                {
+                    new PopupNotificationWindow(StatusChangeLog).Show();
+                }
+            }));
+
+            if (ApplicationOptions.IsLogStatusChangesEnabled)
+            {
+                lock (s_statusLogFileLock)
+                {
+                    try
+                    {
+                        File.AppendAllText(Path.Combine(ApplicationOptions.LogFolder, Constants.StatusLogFileName),
+                            $"{DateTime.Now.ToShortDateString()} {DateTime.Now.ToLongTimeString()}\t{status.Hostname}\t{status.Alias}\t{status.StatusAsString}{Environment.NewLine}");
+                    }
+                    catch
+                    {
+                        // Ignore external log write errors to keep camera monitoring non-blocking.
+                    }
+                }
+            }
+        }
+
         private void ShowError(string message)
         {
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>

@@ -288,7 +288,7 @@
             </Grid>
         </Border>
 
-        <!-- Pulsing Red Overlay when Camera is Offline -->
+        <!-- Pulsing Red Overlay when Camera is Offline (respects View > Cards > Pulse Down Alerts) -->
         <Grid x:Name="DownPulseOverlay"
               IsHitTestVisible="False"
               Panel.ZIndex="10">
@@ -297,13 +297,17 @@
                     <Setter Property="Visibility" Value="Collapsed"/>
                     <Setter Property="Opacity" Value="0"/>
                     <Style.Triggers>
-                        <DataTrigger Binding="{Binding Status}" Value="{x:Static probes:ProbeStatus.Down}">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Status}" Value="{x:Static probes:ProbeStatus.Down}"/>
+                                <Condition Binding="{Binding IsDownPulseEnabled, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter Property="Visibility" Value="Visible"/>
-                            <DataTrigger.EnterActions>
+                            <MultiDataTrigger.EnterActions>
                                 <BeginStoryboard x:Name="CameraDownPulseStoryboard">
                                     <Storyboard RepeatBehavior="Forever" AutoReverse="True">
                                         <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                         From="0.25"
+                                                         From="0.2"
                                                          To="1.0"
                                                          Duration="0:0:0.75">
                                             <DoubleAnimation.EasingFunction>
@@ -312,17 +316,30 @@
                                         </DoubleAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
-                            </DataTrigger.EnterActions>
-                            <DataTrigger.ExitActions>
+                            </MultiDataTrigger.EnterActions>
+                            <MultiDataTrigger.ExitActions>
                                 <StopStoryboard BeginStoryboardName="CameraDownPulseStoryboard"/>
-                            </DataTrigger.ExitActions>
-                        </DataTrigger>
+                            </MultiDataTrigger.ExitActions>
+                        </MultiDataTrigger>
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
 
+            <!-- Subtle breathing red wash -->
             <Border CornerRadius="8"
-                    BorderThickness="3"
+                    Background="{DynamicResource Theme.Status.Accent.Down}"
+                    Opacity="0.12"/>
+
+            <!-- Soft inner halo -->
+            <Border Margin="1"
+                    CornerRadius="8"
+                    BorderThickness="5"
+                    BorderBrush="{DynamicResource Theme.Status.Accent.Down}"
+                    Opacity="0.34"/>
+
+            <!-- Outer crisp pulsing border -->
+            <Border CornerRadius="8"
+                    BorderThickness="2.5"
                     BorderBrush="{DynamicResource Theme.Status.Accent.Down}"/>
         </Grid>
     </Grid>

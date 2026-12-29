@@ -10,7 +10,7 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 | :---: | :---: |
 | ![Classic vmPing](screenshots/vmPing-MainWindow02.png "Classic vmPing") | ![vmPing-Neo](screenshots/vmPing-Neo-MainWindow.png "vmPing-Neo") |
 
-<sub>*vmPing-Neo shown with 2 categories (`Banner + Accent Bar`), 6 fictitious hosts (ICMP + TCP `:443` + simulated offline link), host IP subtitles, live 40-sample latency sparklines, pulsing outage highlight, top Add category/Grid/Zoom/Theme menus, and the Grafana-style bottom status summary bar.*</sub>
+<sub>*vmPing-Neo shown with 2 categories (`Banner + Accent Bar`), 6 fictitious hosts (ICMP + TCP `:443` + simulated offline link), host IP subtitles, live 40-sample latency sparklines, pulsing outage highlight, streamlined top menus (`Add`, `Stop all`, `Grid`, `View`), and the Grafana-style bottom status summary bar.*</sub>
 
 ### Paged NOC Wallboard Mode (`HighContrast` Theme)
 
@@ -24,11 +24,12 @@ Each monitored host gets its own responsive, color-coded tile with live latency 
 - **Categories & Customizable Section Headers:** Group hosts into full-width sections using the toolbar **Add category** button, right-click **Add category above...**, `# Name` entries, or native `<category name="...">` XML blocks in favorites. Switch live between 3 header styles under **View > Category Style** or **Options > Appearance**: **Banner + Accent Bar**, **Bold Title + Thick Line**, and **Minimal (Thin Line)**, with hover actions to drag, add hosts, rename, or remove a category while keeping its hosts.
 - **Paged Grid Rotation & 1 Category per Page:** Click **Grid** in the top bar to pick columns and rows visually (`8×8` grid picker + `3×3`, `3×5`, `3×6`, `4×4`, and `Show all` presets) or enable **1 Category per Page** so each section gets its own clean page. Supports automatic timed page rotation (`PageRotationIntervalSeconds`), footer navigation (`◀ 1/3 · Category ▶` with pause/resume and per-page red outage dots), and automatic jump to the affected page when a host goes down (`IsJumpToDownPageEnabled`).
 - **Auto-Responsive Cards & Flexible Display Toggles:** Borderless Full Screen NOC mode (`F11`, auto-hiding top menu bar, or `-fullscreen`) paired with cards that adapt layout and typography for dense grids. Toggle **Host IP Subtitle** (`IsHostIpVisible`, shown at 75% scale below the alias), **Ping Log** (`IsPingLogVisible`, hide for chart-only wallboards), **Latency Chart** (`IsChartVisible`), and **Individual Start/Stop Buttons** (`IsIndividualStartStopVisible`, with right-click Start/Stop always available) from **View** or **Options > Appearance**.
-- **Grafana-Style Bottom Status Bar:** Live telemetry footer optimized for vertical `9:16` and widescreen screens, displaying overall availability (`%` + `UP/Total` bar), `UP / DOWN / WARN / IDLE` counts, `AVG / MAX` latency, packet `LOSS %`, clickable last alert (opens Status History), pagination controls, live clock, and quick alarm silencing. Toggleable via **View > Status Summary Bar** or **Options > Appearance**.
+- **IP Camera & Facial Terminal Monitoring (HTTP Snapshot & Embedded LibVLC RTSP):** Monitor technical rooms, NVRs, IP cameras, and facial access terminals alongside ping/TCP hosts from **+ Add > Camera host...** or **Manage cameras...**. Each camera independently supports lightweight **Snapshot (HTTP)** polling (Digest/Basic auth) or live **RTSP** video decoded via embedded `LibVLCSharp` (`VideoLAN.LibVLC.Windows`), with an **Intelbras** preset (substream `subtype=1` on the grid, automatic fallback to `subtype=0` when unsupported, and 1-click **HD Zoom** via `subtype=0`) plus **Custom URL** support. Cameras display on dedicated `16:9` rotating pages (auto-pausing RTSP off-screen while maintaining lightweight background RTSP health checks), trigger unified outage alerts (pulsing red border, automatic page jump, repeating audio alarm with silence toggle, and Status History logging), and report live totals in the NOC footer **`CAM`** chip.
+- **Streamlined Top Bar & Grafana-Style Bottom Status Bar:** Compact 4-control toolbar (**`+ Add`**, **`Stop all`**, **`Grid`**, **`View`**) paired with a fixed-height telemetry footer optimized for vertical `9:16` and widescreen screens, displaying unified availability (`%` + `UP/Total` bar across hosts and cameras), `UP / DOWN / WARN / IDLE` counts, clickable **`CAM`** status chip, `AVG / MAX` latency, packet `LOSS %`, clickable last alert (opens Status History), pagination controls, live clock, and quick alarm silencing. Toggleable via **View > Status Summary Bar** or **Options > Appearance**.
 - **Global Responsive UI Zoom (`75%`–`180%`):** Scales hostnames, category headers, status badges, latency values, sparklines, statistics, buttons, and the bottom bar proportionally while keeping all tiles fitted inside the viewport. Adjust from the top **Zoom** menu (slider + `85%`, `100%`, `125%`, `150%` presets), **View > Zoom**, `Ctrl + Scroll`, keyboard shortcuts, or **Options > Appearance**.
 - **Pulsing Outage Alerts & Intermittent Audio Alarm:** Down hosts stand out with a smooth pulsing border/glow (**View > Pulse Down Alerts**) paired with a centralized repeating audio alarm (**Options > Sounds**, configurable interval from `1` to `3600` seconds, default `10s`). Silence the ongoing outage with **Ctrl+M** or the footer **Silence** button; the alarm automatically re-arms if another host goes down or all hosts recover.
 - **AppData Auto-Configuration & In-App XML Editor:** Automatically creates and safely writes `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` (migrating legacy `%APPDATA%\vmPing\vmPing.xml` and `%LOCALAPPDATA%\vmPing\vmPing.xml` when present, while keeping portable `vmPing-Neo.xml` or `vmPing.xml` next to `vmPing-Neo.exe`). Includes an **Options > Configuration** tab to edit raw XML directly, apply (auto-reloading the active favorite when its layout changes), reload, import/export backups, open the config folder, or restore defaults.
-- **Self-Contained Single-File Builds:** Includes [`build-windows.bat`](build-windows.bat) to produce a standalone `vmPing-Neo.exe` (`win-x64`, `win-x86`, or `win-arm64`) that requires no preinstalled .NET runtime, with optional embedded seed configuration (`vmPing-Neo\Configuration\vmPing-Neo.seed.xml`).
+- **Self-Contained Single-File Builds:** Includes [`build-windows.bat`](build-windows.bat) to produce a standalone `vmPing-Neo.exe` (`win-x64`, `win-x86`, or `win-arm64`) with the native `libvlc` folder bundled alongside it (no preinstalled .NET runtime or external VLC installation required), plus optional embedded seed configuration (`vmPing-Neo\Configuration\vmPing-Neo.seed.xml`).
 
 ## Core Features
 
@@ -125,6 +126,43 @@ Favorites can group hosts using native `<category name="...">` elements (legacy 
 </favorite>
 ```
 
+### Configuring Cameras in `vmPing-Neo.xml`
+
+Cameras can be managed directly through **+ Add > Camera host...** and **Manage cameras...** (or **Options > Cameras**), and are persisted in the `<cameras>` section of `vmPing-Neo.xml` (passwords are automatically obfuscated as `enc:...` on save; keep real credentials and host lists outside Git):
+
+```xml
+<cameras>
+  <camera id="cam-room-a"
+          name="Server Room A"
+          enabled="true"
+          mode="SnapshotHttp"
+          preset="Intelbras"
+          host="192.0.2.50"
+          httpPort="80"
+          rtspPort="554"
+          channel="1"
+          intervalSeconds="3"
+          failureThreshold="3"
+          alertOnDown="true"
+          username="viewer"
+          password="" />
+  <camera id="cam-entry"
+          name="Main Entrance"
+          enabled="true"
+          mode="Rtsp"
+          preset="Intelbras"
+          host="198.51.100.25"
+          httpPort="80"
+          rtspPort="554"
+          channel="1"
+          intervalSeconds="3"
+          failureThreshold="3"
+          alertOnDown="true"
+          username="viewer"
+          password="" />
+</cameras>
+```
+
 ## Additional Screenshots (Upstream Reference)
 
 <details>
@@ -142,6 +180,11 @@ Favorites can group hosts using native `<category name="...">` elements (legacy 
 
 ### vmPing-Neo
 
+- **IP Camera Monitoring (HTTP Snapshot + Embedded LibVLC RTSP + Unified Alerts):**
+  - Added `<cameras>` XML persistence with obfuscated credentials, **Add / Edit Camera**, **Manage Cameras**, and **Options > Cameras** dialogs, plus dedicated `16:9` rotating camera pages (`CameraGridColumns`, `CameraGridRows`, `IsCameraPagesInRotationEnabled`, `CameraPageRotationIntervalSeconds`).
+  - Added dual per-camera streaming modes: **Snapshot (HTTP)** with automatic HTTP Digest/Basic auth and live **RTSP** playback via embedded `LibVLCSharp` (`VideoLAN.LibVLC.Windows`) rendered into triple-buffered WPF `WriteableBitmap` frames (no `HwndHost` airspace glitches), with off-screen auto-pause, background RTSP health probing, automatic Intelbras `subtype=0` fallback, live RTSP frame preview on connection test, and 1-click **HD Zoom** (`CameraZoomWindow`).
+  - Integrated camera outages with `DownAlertManager` (pulsing red card border respecting **Pulse Down Alerts**, automatic page jump to the offline camera page, unified repeating audio alarm and `Silence` control, Status History `F12` + popup + status file logging) and unified NOC footer counters including a clickable **`CAM`** status chip.
+  - Streamlined the top toolbar into 4 grouped menus (**`+ Add`**, **`Stop all`**, **`Grid`**, **`View`**) alongside the overflow menu.
 - **Full `vmPing-Neo` Branding & Seamless Legacy Migration:**
   - Renamed solution (`vmPing-Neo.sln`), project (`vmPing-Neo\vmPing-Neo.csproj`), executable (`vmPing-Neo.exe`), icon, assembly metadata, window titles, dialogs, email alerts, and status log (`vmPing-Neo-status.txt`).
   - Updated default configuration path to `%APPDATA%\vmPing-Neo\vmPing-Neo.xml` with automatic migration from legacy `%APPDATA%\vmPing\vmPing.xml` / `%LOCALAPPDATA%\vmPing\vmPing.xml`, portable fallback (`vmPing-Neo.xml` or `vmPing.xml`), and compatibility with both `<vmping-neo>` and `<vmping>` XML roots.

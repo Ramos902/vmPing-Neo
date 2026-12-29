@@ -138,6 +138,7 @@ namespace vmPing.Services
 
             StopAllWorkers();
             ActiveFeeds.Clear();
+            DownAlertManager.SyncActiveCameras(enabledConfigs.Where(c => c.AlertOnDown).Select(c => c.Id));
 
             foreach (CameraConfig config in enabledConfigs)
             {
@@ -269,6 +270,7 @@ namespace vmPing.Services
         public void StopAll()
         {
             StopAllWorkers();
+            DownAlertManager.ClearCameras();
             foreach (CameraFeed feed in ActiveFeeds)
             {
                 feed.Status = ProbeStatus.Inactive;
@@ -649,6 +651,17 @@ namespace vmPing.Services
 
                 if (feed.Status != previousStatus)
                 {
+                    DownAlertManager.UpdateCameraStatus(feed, previousStatus, feed.Status);
+
+                    if (feed.Status == ProbeStatus.Down)
+                    {
+                        Probe.RecordExternalStatusChange(feed.SafeAddress, feed.Name, ProbeStatus.Down, triggerPopup: feed.AlertOnDown);
+                    }
+                    else if (previousStatus == ProbeStatus.Down && feed.Status == ProbeStatus.Up)
+                    {
+                        Probe.RecordExternalStatusChange(feed.SafeAddress, feed.Name, ProbeStatus.Up, triggerPopup: feed.AlertOnDown);
+                    }
+
                     FeedStatusChanged?.Invoke(this, new CameraFeedStatusChangedEventArgs(feed, previousStatus, feed.Status));
                 }
             }), DispatcherPriority.Background);
@@ -1032,6 +1045,7 @@ namespace vmPing.Services
 
             _isDisposed = true;
             StopAllWorkers();
+            DownAlertManager.ClearCameras();
         }
     }
 }

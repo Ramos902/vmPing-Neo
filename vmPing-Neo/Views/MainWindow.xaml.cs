@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -156,6 +157,7 @@ namespace vmPing.Views
             };
             DownAlertManager.StateChanged += DownAlertManager_StateChanged;
             DownAlertManager.ProbeWentDown += DownAlertManager_ProbeWentDown;
+            DownAlertManager.CameraWentDown += DownAlertManager_CameraWentDown;
             ProbeTypeMenu.CustomPopupPlacementCallback = PlaceProbeTypeMenu;
 
             _statusBarTimer = new DispatcherTimer
@@ -583,7 +585,7 @@ namespace vmPing.Views
             double barZoom = Math.Clamp(zoom, 0.85, 1.45);
             double effectiveBarWidth = availableWidth / barZoom;
             bool hasPager = IsPagedMode && _totalPages > 1;
-            double pagerExtra = hasPager ? 160.0 : 0.0;
+            double pagerExtra = (hasPager ? 160.0 : 0.0) + (HasActiveCameras ? 78.0 : 0.0);
 
             Resources["StatusBar.Height"] = Math.Round(38.0 * barZoom);
             Resources["StatusBar.ChipHeight"] = Math.Round(26.0 * barZoom);
@@ -1570,6 +1572,9 @@ namespace vmPing.Views
                     {
                         DataContext = feed
                     };
+                    card.SetBinding(
+                        CameraCardControl.IsDownPulseEnabledProperty,
+                        new Binding(nameof(IsDownPulseEnabled)) { Source = this });
                     card.CameraClicked += CameraCard_CameraClicked;
                     card.RefreshRequested += CameraCard_RefreshRequested;
                     CameraCardsGrid.Children.Add(card);
@@ -1648,6 +1653,7 @@ namespace vmPing.Views
                 }
 
                 RefreshPaginationStatusBar();
+                RefreshNocStatusBar();
             }));
         }
 
@@ -2167,6 +2173,86 @@ namespace vmPing.Views
             }));
         }
 
+        private void DownAlertManager_CameraWentDown(object sender, CameraFeed feed)
+        {
+            if (feed == null)
+            {
+                return;
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshPaginationStatusBar();
+                RefreshNocStatusBar();
+
+                if (!ApplicationOptions.IsJumpToDownPageEnabled || _cameraPages.Count == 0)
+                {
+                    return;
+                }
+
+                int camIdx = _cameraPages.FindIndex(pg =>
+                    pg.Any(f => string.Equals(f.Id, feed.Id, StringComparison.OrdinalIgnoreCase)));
+                if (camIdx < 0)
+                {
+                    return;
+                }
+
+                if (HasRotatingCameraPages && IsPagedMode && _totalPages > 1)
+                {
+                    int targetPage = _pages.Count + camIdx;
+                    if (targetPage != _currentPageIndex && targetPage >= 0 && targetPage < _totalPages)
+                    {
+                        int direction = targetPage > _currentPageIndex ? 1 : -1;
+                        GoToPage(targetPage, direction, resetTimer: true);
+                    }
+                }
+                else if (_isManualCameraView && camIdx != _manualCameraPageIndex)
+                {
+                    int direction = camIdx > _manualCameraPageIndex ? 1 : -1;
+                    _manualCameraPageIndex = camIdx;
+                    SyncActivePageContent(animate: true, direction: direction);
+                    RefreshPaginationStatusBar();
+                }
+            }));
+        }
+
+        private void StatusBarCamerasChip_Click(object sender, RoutedEventArgs e)
+        {
+            if (!HasActiveCameras || _cameraPages.Count == 0)
+            {
+                return;
+            }
+
+            // If currently on a camera page, jump back to hosts; otherwise jump to an offline camera page (or first camera page).
+            if (IsCurrentPageCameraPage)
+            {
+                BackToHostsPage_Click(sender, e);
+                return;
+            }
+
+            int downCamPage = _cameraPages.FindIndex(pg => pg.Any(f => f.IsOffline));
+            int targetCamIdx = downCamPage >= 0 ? downCamPage : 0;
+
+            if (HasRotatingCameraPages)
+            {
+                _isManualCameraView = false;
+                int targetPage = _pages.Count + targetCamIdx;
+                if (targetPage != _currentPageIndex)
+                {
+                    int dir = targetPage >= _currentPageIndex ? 1 : -1;
+                    GoToPage(targetPage, dir, resetTimer: true);
+                }
+            }
+            else
+            {
+                _isManualCameraView = true;
+                _manualCameraPageIndex = targetCamIdx;
+                SyncActivePageContent(animate: true, direction: 1);
+                UpdatePageRotationTimer();
+                RefreshPaginationStatusBar();
+            }
+        }
+
         private void SetUiZoomPercent(int zoomPercent)
         {
             int clamped = Math.Clamp(zoomPercent, 75, 180);
@@ -2285,6 +2371,44 @@ namespace vmPing.Views
                 }
             }
 
+            int camTotal = 0;
+            int camUp = 0;
+            int camDown = 0;
+            int camWarn = 0;
+
+            if (_cameraMonitorService != null)
+            {
+                foreach (CameraFeed feed in _cameraMonitorService.ActiveFeeds)
+                {
+                    if (feed == null)
+                    {
+                        continue;
+                    }
+
+                    camTotal++;
+                    totalMonitored++;
+                    switch (feed.Status)
+                    {
+                        case ProbeStatus.Up:
+                            camUp++;
+                            upCount++;
+                            break;
+                        case ProbeStatus.Down:
+                        case ProbeStatus.Error:
+                            camDown++;
+                            downCount++;
+                            break;
+                        case ProbeStatus.Indeterminate:
+                            camWarn++;
+                            warnCount++;
+                            break;
+                        default:
+                            idleCount++;
+                            break;
+                    }
+                }
+            }
+
             // Availability / health gauge.
             int activeTracked = upCount + downCount + warnCount;
             double healthRatio = activeTracked > 0 ? (double)(upCount + warnCount) / activeTracked : 0.0;
@@ -2336,6 +2460,48 @@ namespace vmPing.Views
 
             StatusBarIdleCountText.Text = idleCount.ToString();
             StatusBarIdleChip.Visibility = idleCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Dedicated clickable Cameras summary chip.
+            if (StatusBarCamerasChip != null)
+            {
+                if (camTotal > 0)
+                {
+                    StatusBarCamerasChip.Visibility = Visibility.Visible;
+                    StatusBarCamerasCountText.Text = $"{camUp}/{camTotal}";
+                    if (camDown > 0)
+                    {
+                        StatusBarCamerasChip.Background = downBadgeBg;
+                        StatusBarCamerasChip.BorderBrush = accentDown;
+                        StatusBarCamerasDot.Fill = accentDown;
+                        StatusBarCamerasCountText.Foreground = accentDown;
+                        StatusBarCamerasLabelText.Foreground = accentDown;
+                    }
+                    else if (camWarn > 0)
+                    {
+                        StatusBarCamerasChip.Background = cardBg;
+                        StatusBarCamerasChip.BorderBrush = accentWarn;
+                        StatusBarCamerasDot.Fill = accentWarn;
+                        StatusBarCamerasCountText.Foreground = accentWarn;
+                        StatusBarCamerasLabelText.Foreground = textSecondary;
+                    }
+                    else
+                    {
+                        StatusBarCamerasChip.Background = cardBg;
+                        StatusBarCamerasChip.BorderBrush = cardBorder;
+                        StatusBarCamerasDot.Fill = accentUp;
+                        StatusBarCamerasCountText.Foreground = accentUp;
+                        StatusBarCamerasLabelText.Foreground = textSecondary;
+                    }
+
+                    StatusBarCamerasChip.ToolTip = camDown > 0
+                        ? $"Cameras: {camUp}/{camTotal} online ({camDown} offline)\nClick to jump to Cameras"
+                        : $"Cameras: {camUp}/{camTotal} online\nClick to toggle Cameras page";
+                }
+                else
+                {
+                    StatusBarCamerasChip.Visibility = Visibility.Collapsed;
+                }
+            }
 
             // Latency telemetry.
             if (latencySamples > 0)
@@ -3699,6 +3865,7 @@ namespace vmPing.Views
                 LibVlcEngine.Shutdown();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
+                DownAlertManager.CameraWentDown -= DownAlertManager_CameraWentDown;
                 DownAlertManager.Clear();
                 SaveWindowPlacement();
                 _notifyIcon.Dispose();
@@ -3784,6 +3951,7 @@ namespace vmPing.Views
                 LibVlcEngine.Shutdown();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
+                DownAlertManager.CameraWentDown -= DownAlertManager_CameraWentDown;
                 DownAlertManager.Clear();
                 SaveWindowPlacement();
                 _notifyIcon?.Dispose();

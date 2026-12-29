@@ -2194,6 +2194,38 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Cameras Summary Chip (shown only when cameras are active; click to toggle Cameras page) -->
+                        <Button x:Name="StatusBarCamerasChip"
+                                Style="{StaticResource NocBarChipButtonStyle}"
+                                Height="{DynamicResource StatusBar.ChipHeight}"
+                                Padding="7,0"
+                                Margin="0,0,6,0"
+                                Visibility="Collapsed"
+                                Click="StatusBarCamerasChip_Click"
+                                ToolTip="Cameras">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="StatusBarCamerasDot"
+                                         Width="{DynamicResource StatusBar.DotSize}"
+                                         Height="{DynamicResource StatusBar.DotSize}"
+                                         Margin="0,0,5,0"
+                                         Fill="{DynamicResource Theme.Status.Accent.Up}"/>
+                                <TextBlock x:Name="StatusBarCamerasCountText"
+                                           Text="0/0"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource StatusBar.ValueFontSize}"
+                                           Foreground="{DynamicResource Theme.Status.Accent.Up}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusBarCamerasLabelText"
+                                           Text=" CAM"
+                                           FontFamily="Segoe UI"
+                                           FontWeight="SemiBold"
+                                           FontSize="{DynamicResource StatusBar.LabelFontSize}"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
                         <!-- Average & Peak Latency -->
                         <Border x:Name="StatusBarLatencyChip"
                                 Style="{StaticResource NocStatChipStyle}"
