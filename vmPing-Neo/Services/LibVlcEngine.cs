@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using LibVLCSharp.Shared;
@@ -40,6 +41,12 @@ namespace vmPing.Services
                     string libVlcDir = ResolveLibVlcDirectory();
                     if (!string.IsNullOrEmpty(libVlcDir))
                     {
+                        string pluginsDir = Path.Combine(libVlcDir, "plugins");
+                        if (Directory.Exists(pluginsDir))
+                        {
+                            Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", pluginsDir);
+                        }
+
                         Core.Initialize(libVlcDir);
                     }
                     else
@@ -77,7 +84,6 @@ namespace vmPing.Services
 
         public static string ResolveLibVlcDirectory()
         {
-            string baseDir = AppContext.BaseDirectory;
             string archFolder = RuntimeInformation.ProcessArchitecture switch
             {
                 Architecture.X86 => "win-x86",
@@ -85,22 +91,128 @@ namespace vmPing.Services
                 _ => "win-x64"
             };
 
-            string[] candidates =
+            foreach (string rootDir in EnumerateSearchRoots())
             {
-                Path.Combine(baseDir, "libvlc", archFolder),
-                Path.Combine(baseDir, "libvlc", "win-x64"),
-                Path.Combine(baseDir, "libvlc", "win-x86")
-            };
-
-            foreach (string candidate in candidates)
-            {
-                if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "libvlc.dll")))
+                string[] candidates =
                 {
-                    return candidate;
+                    Path.Combine(rootDir, "libvlc", archFolder),
+                    Path.Combine(rootDir, "libvlc"),
+                    rootDir
+                };
+
+                foreach (string candidate in candidates)
+                {
+                    if (HasValidLibVlcBinaries(candidate))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            // Fallback to a matching-architecture VLC installation if native binaries were not bundled.
+            foreach (string systemDir in EnumerateSystemVlcDirectories())
+            {
+                if (HasValidLibVlcBinaries(systemDir))
+                {
+                    return systemDir;
                 }
             }
 
             return null;
+        }
+
+        private static IEnumerable<string> EnumerateSearchRoots()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // 1. Standard output directory (and any custom libvlc folder placed next to the exe).
+            if (TryAddRoot(seen, AppContext.BaseDirectory, out string baseDir))
+            {
+                yield return baseDir;
+            }
+
+            // 2. Self-extracted native library directories for PublishSingleFile builds
+            //    (%TEMP%\.net\vmPing-Neo\<bundle-hash>\).
+            if (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") is string nativeDirs
+                && !string.IsNullOrWhiteSpace(nativeDirs))
+            {
+                foreach (string entry in nativeDirs.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (TryAddRoot(seen, entry, out string normalized))
+                    {
+                        yield return normalized;
+                    }
+                }
+            }
+
+            // 3. Process executable directory as an additional guard.
+            string processDir = !string.IsNullOrEmpty(Environment.ProcessPath)
+                ? Path.GetDirectoryName(Environment.ProcessPath)
+                : null;
+            if (TryAddRoot(seen, processDir, out string normalizedProcessDir))
+            {
+                yield return normalizedProcessDir;
+            }
+        }
+
+        private static IEnumerable<string> EnumerateSystemVlcDirectories()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            {
+                string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                if (TryAddRoot(seen, string.IsNullOrEmpty(pf) ? null : Path.Combine(pf, "VideoLAN", "VLC"), out string dir))
+                {
+                    yield return dir;
+                }
+            }
+            else if (RuntimeInformation.ProcessArchitecture == Architecture.X86)
+            {
+                string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+                if (TryAddRoot(seen, string.IsNullOrEmpty(pf86) ? null : Path.Combine(pf86, "VideoLAN", "VLC"), out string dir86))
+                {
+                    yield return dir86;
+                }
+
+                string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                if (TryAddRoot(seen, string.IsNullOrEmpty(pf) ? null : Path.Combine(pf, "VideoLAN", "VLC"), out string dir))
+                {
+                    yield return dir;
+                }
+            }
+        }
+
+        private static bool TryAddRoot(HashSet<string> seen, string path, out string normalized)
+        {
+            normalized = null;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+
+            string trimmed = path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                return false;
+            }
+
+            if (seen.Add(trimmed))
+            {
+                normalized = trimmed;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool HasValidLibVlcBinaries(string dir)
+        {
+            return !string.IsNullOrWhiteSpace(dir)
+                && Directory.Exists(dir)
+                && File.Exists(Path.Combine(dir, "libvlc.dll"))
+                && File.Exists(Path.Combine(dir, "libvlccore.dll"))
+                && Directory.Exists(Path.Combine(dir, "plugins"));
         }
 
         public static void Shutdown()

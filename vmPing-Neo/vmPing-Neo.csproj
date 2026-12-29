@@ -17,6 +17,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Include only LibVLC runtime DLLs so single-file publish embeds everything cleanly inside vmPing-Neo.exe -->
+    <VlcWindowsX64IncludeFiles Include="libvlc.dll;libvlccore.dll;plugins\%2A%2A\%2A.dll" />
+    <VlcWindowsX86IncludeFiles Include="libvlc.dll;libvlccore.dll;plugins\%2A%2A\%2A.dll" />
+    <VlcWindowsArm64IncludeFiles Include="libvlc.dll;libvlccore.dll;plugins\%2A%2A\%2A.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
   </ItemGroup>
