@@ -13,6 +13,7 @@ using System.Windows.Threading;
 using vmPing.Configuration;
 using vmPing.Controls;
 using vmPing.Interop;
+using vmPing.Models;
 using vmPing.Probes;
 using vmPing.Properties;
 using vmPing.Services;
@@ -26,6 +27,10 @@ namespace vmPing.Views
         private readonly ObservableCollection<Probe> _probes = new ObservableCollection<Probe>();
         private readonly ObservableCollection<Probe> _visibleProbes = new ObservableCollection<Probe>();
         private readonly List<List<Probe>> _pages = new List<List<Probe>>();
+        private readonly List<List<CameraFeed>> _cameraPages = new List<List<CameraFeed>>();
+        private readonly CameraMonitorService _cameraMonitorService;
+        private bool _isManualCameraView;
+        private int _manualCameraPageIndex;
         private System.Windows.Forms.NotifyIcon _notifyIcon;
         private bool _isHiddenToTray;
         private TextBox _probeTypeMenuHostname;
@@ -136,6 +141,8 @@ namespace vmPing.Views
         {
             InitializeComponent();
             InitializeGridMatrix();
+            _cameraMonitorService = new CameraMonitorService(Dispatcher);
+            _cameraMonitorService.FeedStatusChanged += CameraMonitorService_FeedStatusChanged;
             ThemeManager.RegisterWindow(this);
             ThemeManager.ThemeChanged += (sender, e) =>
             {
@@ -175,6 +182,7 @@ namespace vmPing.Views
             ConfigFile.Load();
             LoadFavorites();
             LoadAliases();
+            SyncCamerasFromConfiguration();
             ThemeManager.SetMode(ApplicationOptions.Theme);
             ApplyStartupWindowPlacement();
             RefreshTrayIcon();
@@ -337,6 +345,16 @@ namespace vmPing.Views
             IsDownPulseEnabled = ApplicationOptions.IsDownPulseAnimationEnabled;
             IsIndividualStartStopVisible = ApplicationOptions.IsIndividualStartStopVisible;
             CategoryHeaderStyle = ApplicationOptions.CategoryHeaderStyle;
+            if (CategoryStyleSubmenu != null)
+            {
+                CategoryStyleSubmenu.InputGestureText = ApplicationOptions.CategoryHeaderStyle switch
+                {
+                    CategoryHeaderStyle.Banner => "Banner",
+                    CategoryHeaderStyle.BoldLine => "Bold",
+                    CategoryHeaderStyle.Minimal => "Minimal",
+                    _ => string.Empty
+                };
+            }
 
             int zoomPercent = Math.Clamp(ApplicationOptions.UiZoomPercent, 75, 180);
             ApplicationOptions.UiZoomPercent = zoomPercent;
@@ -352,6 +370,10 @@ namespace vmPing.Views
                 if (ZoomMenuValueText != null)
                 {
                     ZoomMenuValueText.Text = $"{zoomPercent}%";
+                }
+                if (QuickZoomMenu != null)
+                {
+                    QuickZoomMenu.InputGestureText = $"{zoomPercent}%";
                 }
             }
             finally
@@ -732,6 +754,23 @@ namespace vmPing.Views
             ThemeNordMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.Nord;
             ThemeEmeraldMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.Emerald;
             ThemeHighContrastMenu.IsChecked = isBuiltIn && ApplicationOptions.Theme == Configuration.ThemeMode.HighContrast;
+
+            if (QuickThemeMenu != null)
+            {
+                QuickThemeMenu.InputGestureText = !isBuiltIn
+                    ? ApplicationOptions.CustomThemeName
+                    : ApplicationOptions.Theme switch
+                    {
+                        Configuration.ThemeMode.System => "System",
+                        Configuration.ThemeMode.Light => "Clean Light",
+                        Configuration.ThemeMode.Dark => "Modern Dark",
+                        Configuration.ThemeMode.NocSlate => "NOC Slate",
+                        Configuration.ThemeMode.Nord => "Nord",
+                        Configuration.ThemeMode.Emerald => "Emerald",
+                        Configuration.ThemeMode.HighContrast => "High Contrast",
+                        _ => string.Empty
+                    };
+            }
         }
 
         private void ToggleCharts_Click(object sender, RoutedEventArgs e)
@@ -821,9 +860,23 @@ namespace vmPing.Views
             return _probes.Any(ProbeGrid.IsCategoryProbe);
         }
 
+        private bool HasActiveCameras =>
+            _cameraMonitorService != null && _cameraMonitorService.ActiveFeeds.Count > 0;
+
+        private bool HasRotatingCameraPages =>
+            ApplicationOptions.IsCameraPagesInRotationEnabled && HasActiveCameras;
+
+        private bool IsCurrentPageCameraPage =>
+            _isManualCameraView
+            || (_cameraPages.Count > 0
+                && HasRotatingCameraPages
+                && _currentPageIndex >= _pages.Count
+                && _currentPageIndex < _pages.Count + _cameraPages.Count);
+
         private bool IsPagedMode =>
             ApplicationOptions.PageRows > 0
-            || (ApplicationOptions.IsOneCategoryPerPageEnabled && HasCategoryHeaders());
+            || (ApplicationOptions.IsOneCategoryPerPageEnabled && HasCategoryHeaders())
+            || HasRotatingCameraPages;
 
         private int GetConfiguredColumns()
         {
@@ -1008,22 +1061,20 @@ namespace vmPing.Views
             bool oneCatPerPage = ApplicationOptions.IsOneCategoryPerPageEnabled;
             if (GridMenuHeaderText != null)
             {
-                if (rows > 0 && oneCatPerPage)
+                GridMenuHeaderText.Text = "Grid";
+            }
+            if (GridMenu != null)
+            {
+                string layoutDesc = rows > 0 ? $"{cols}×{rows}" : $"{cols} cols";
+                if (oneCatPerPage)
                 {
-                    GridMenuHeaderText.Text = $"Grid ({cols}×{rows} · Cat)";
+                    layoutDesc += " · 1 cat/page";
                 }
-                else if (rows > 0)
+                if (ApplicationOptions.IsPageRotationEnabled)
                 {
-                    GridMenuHeaderText.Text = $"Grid ({cols}×{rows})";
+                    layoutDesc += $" · Auto-rotate {ApplicationOptions.PageRotationIntervalSeconds}s";
                 }
-                else if (oneCatPerPage)
-                {
-                    GridMenuHeaderText.Text = $"Grid ({cols} · 1 cat/pág)";
-                }
-                else
-                {
-                    GridMenuHeaderText.Text = $"Grid ({cols})";
-                }
+                GridMenu.ToolTip = $"Grid: {layoutDesc}";
             }
 
             _isUpdatingGridControls = true;
@@ -1049,6 +1100,59 @@ namespace vmPing.Views
             }
 
             RefreshGridMatrixHighlight();
+            RefreshGridCameraControls();
+        }
+
+        private void RefreshGridCameraControls()
+        {
+            if (GridCamerasSection == null)
+            {
+                return;
+            }
+
+            bool hasConfiguredCameras = ApplicationOptions.Cameras.Count > 0;
+            GridCamerasSection.Visibility = hasConfiguredCameras ? Visibility.Visible : Visibility.Collapsed;
+            if (!hasConfiguredCameras)
+            {
+                return;
+            }
+
+            _isUpdatingGridControls = true;
+            try
+            {
+                if (GridCamerasInRotationCheckBox != null)
+                {
+                    GridCamerasInRotationCheckBox.IsChecked = ApplicationOptions.IsCameraPagesInRotationEnabled;
+                }
+            }
+            finally
+            {
+                _isUpdatingGridControls = false;
+            }
+
+            if (GridCameraPresetsPanel != null)
+            {
+                string activeTag = $"{Math.Clamp(ApplicationOptions.CameraGridColumns, 1, 4)}x{Math.Clamp(ApplicationOptions.CameraGridRows, 1, 4)}";
+                Brush accentBrush = (Brush)FindResource("Theme.Accent");
+                Brush upBadgeBg = (Brush)FindResource("Theme.Status.Badge.Up.Background");
+
+                foreach (Button btn in GridCameraPresetsPanel.Children.OfType<Button>())
+                {
+                    bool isActive = string.Equals(btn.Tag as string, activeTag, StringComparison.OrdinalIgnoreCase);
+                    if (isActive)
+                    {
+                        btn.BorderBrush = accentBrush;
+                        btn.Background = upBadgeBg;
+                        btn.FontWeight = FontWeights.SemiBold;
+                    }
+                    else
+                    {
+                        btn.ClearValue(Button.BorderBrushProperty);
+                        btn.ClearValue(Button.BackgroundProperty);
+                        btn.ClearValue(Button.FontWeightProperty);
+                    }
+                }
+            }
         }
 
         private void RefreshGridMatrixHighlight()
@@ -1276,6 +1380,27 @@ namespace vmPing.Views
             return pages;
         }
 
+        private List<List<CameraFeed>> BuildCameraPages()
+        {
+            List<List<CameraFeed>> pages = new List<List<CameraFeed>>();
+            if (!HasActiveCameras)
+            {
+                return pages;
+            }
+
+            int cols = Math.Clamp(ApplicationOptions.CameraGridColumns, 1, 4);
+            int rows = Math.Clamp(ApplicationOptions.CameraGridRows, 1, 4);
+            int perPage = Math.Max(1, cols * rows);
+
+            List<CameraFeed> feeds = _cameraMonitorService.ActiveFeeds.ToList();
+            for (int i = 0; i < feeds.Count; i += perPage)
+            {
+                pages.Add(feeds.Skip(i).Take(perPage).ToList());
+            }
+
+            return pages;
+        }
+
         private void RefreshPagination(bool animate, int direction = 0)
         {
             int configuredCols = GetConfiguredColumns();
@@ -1286,32 +1411,364 @@ namespace vmPing.Views
             if ((configuredRows > 0 || oneCategoryPerPage) && _probes.Count > 0)
             {
                 _pages.AddRange(BuildCategoryPages(_probes, configuredCols, configuredRows, oneCategoryPerPage));
-                _totalPages = Math.Max(1, _pages.Count);
-                _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
 
                 ProbeGrid.AnalyzeLayout(_probes, configuredCols, out _, out _, out int maxSectionCards);
-                ColumnCount.Tag = _totalPages > 1
+                ColumnCount.Tag = _pages.Count > 1
                     ? configuredCols
                     : Math.Min(configuredCols, Math.Max(1, maxSectionCards));
-                PageGridRows = _totalPages > 1 && configuredRows > 0 ? configuredRows : 0;
+                PageGridRows = _pages.Count > 1 && configuredRows > 0 ? configuredRows : 0;
             }
             else
             {
                 _pages.Add(_probes.ToList());
-                _totalPages = 1;
-                _currentPageIndex = 0;
 
                 ProbeGrid.AnalyzeLayout(_probes, configuredCols, out _, out _, out int maxSectionCards);
                 ColumnCount.Tag = Math.Min(configuredCols, Math.Max(1, maxSectionCards));
                 PageGridRows = 0;
             }
 
-            SyncVisibleProbes(animate, direction);
+            _cameraPages.Clear();
+            _cameraPages.AddRange(BuildCameraPages());
+
+            if (HasRotatingCameraPages)
+            {
+                _isManualCameraView = false;
+                _totalPages = Math.Max(1, _pages.Count + _cameraPages.Count);
+                _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
+            }
+            else
+            {
+                if (!HasActiveCameras)
+                {
+                    _isManualCameraView = false;
+                }
+                _totalPages = Math.Max(1, _pages.Count);
+                _currentPageIndex = Math.Clamp(_currentPageIndex, 0, _totalPages - 1);
+            }
+
+            SyncActivePageContent(animate, direction);
             InvalidateProbeGridLayout();
             UpdatePageRotationTimer();
             RefreshGridPanelVisuals();
+            RefreshCameraMenuState();
             RefreshPaginationStatusBar();
             RefreshResponsiveCardLayout();
+        }
+
+        private void SyncActivePageContent(bool animate, int direction)
+        {
+            if (IsCurrentPageCameraPage && _cameraPages.Count > 0)
+            {
+                int camPageIndex = _isManualCameraView
+                    ? Math.Clamp(_manualCameraPageIndex, 0, _cameraPages.Count - 1)
+                    : Math.Clamp(_currentPageIndex - _pages.Count, 0, _cameraPages.Count - 1);
+                List<CameraFeed> camFeeds = _cameraPages[camPageIndex];
+
+                ProbeItemsControl.Visibility = Visibility.Collapsed;
+                CameraPageContainer.Visibility = Visibility.Visible;
+
+                RenderCameraPage(camFeeds, camPageIndex);
+                _cameraMonitorService.SetVisibleCameras(camFeeds.Select(f => f.Id));
+
+                if (animate && direction != 0 && CameraPageTranslateTransform != null)
+                {
+                    AnimateLateralCameraSlide(direction);
+                }
+            }
+            else
+            {
+                if (CameraPageContainer != null)
+                {
+                    CameraPageContainer.Visibility = Visibility.Collapsed;
+                }
+                if (ProbeItemsControl != null)
+                {
+                    ProbeItemsControl.Visibility = Visibility.Visible;
+                }
+
+                _cameraMonitorService?.SetVisibleCameras(Array.Empty<string>());
+                SyncVisibleProbes(animate, direction);
+            }
+        }
+
+        private void RenderCameraPage(List<CameraFeed> feeds, int camPageIndex)
+        {
+            if (CameraCardsGrid == null)
+            {
+                return;
+            }
+
+            int configCols = Math.Clamp(ApplicationOptions.CameraGridColumns, 1, 4);
+            int configRows = Math.Clamp(ApplicationOptions.CameraGridRows, 1, 4);
+            int count = feeds.Count;
+
+            int effectiveCols;
+            int effectiveRows;
+            if (count <= 1)
+            {
+                effectiveCols = 1;
+                effectiveRows = 1;
+            }
+            else if (ActualHeight > ActualWidth && count == 2 && configRows >= 2)
+            {
+                // On vertical TVs, stack 2 cameras vertically for a much larger 16:9 image.
+                effectiveCols = 1;
+                effectiveRows = 2;
+            }
+            else
+            {
+                effectiveCols = Math.Min(configCols, count);
+                effectiveRows = Math.Min(configRows, (count + effectiveCols - 1) / effectiveCols);
+            }
+
+            CameraCardsGrid.Columns = Math.Max(1, effectiveCols);
+            CameraCardsGrid.Rows = Math.Max(1, effectiveRows);
+            CameraCardsGrid.Children.Clear();
+
+            foreach (CameraFeed feed in feeds)
+            {
+                CameraCardControl card = new CameraCardControl
+                {
+                    DataContext = feed
+                };
+                card.CameraClicked += CameraCard_CameraClicked;
+                card.RefreshRequested += CameraCard_RefreshRequested;
+                CameraCardsGrid.Children.Add(card);
+            }
+
+            if (CameraPageHeaderTitle != null)
+            {
+                CameraPageHeaderTitle.Text = _cameraPages.Count > 1
+                    ? $"Cameras ({camPageIndex + 1}/{_cameraPages.Count})"
+                    : "Cameras";
+            }
+            if (CameraPageHeaderSubtitle != null)
+            {
+                int online = feeds.Count(f => f.Status == ProbeStatus.Up);
+                CameraPageHeaderSubtitle.Text = $"{online}/{feeds.Count} online";
+            }
+        }
+
+        private void AnimateLateralCameraSlide(int direction)
+        {
+            double startX = direction > 0 ? 52.0 : -52.0;
+            DoubleAnimation slide = new DoubleAnimation
+            {
+                From = startX,
+                To = 0.0,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            DoubleAnimation fade = new DoubleAnimation
+            {
+                From = 0.78,
+                To = 1.0,
+                Duration = TimeSpan.FromMilliseconds(180),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+
+            CameraPageTranslateTransform.BeginAnimation(TranslateTransform.XProperty, slide);
+            CameraPageContainer.BeginAnimation(OpacityProperty, fade);
+        }
+
+        private void CameraCard_CameraClicked(object sender, CameraFeed feed)
+        {
+            if (feed == null)
+            {
+                return;
+            }
+
+            CameraZoomWindow zoomWnd = new CameraZoomWindow(feed, id => _cameraMonitorService.TriggerRefresh(id))
+            {
+                Owner = this
+            };
+            zoomWnd.ShowDialog();
+        }
+
+        private void CameraCard_RefreshRequested(object sender, CameraFeed feed)
+        {
+            if (feed != null)
+            {
+                _cameraMonitorService.TriggerRefresh(feed.Id);
+            }
+        }
+
+        private void CameraMonitorService_FeedStatusChanged(object sender, CameraFeed feed)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (IsCurrentPageCameraPage && CameraPageHeaderSubtitle != null && _cameraPages.Count > 0)
+                {
+                    int camPageIndex = _isManualCameraView
+                        ? Math.Clamp(_manualCameraPageIndex, 0, _cameraPages.Count - 1)
+                        : Math.Clamp(_currentPageIndex - _pages.Count, 0, _cameraPages.Count - 1);
+                    List<CameraFeed> feeds = _cameraPages[camPageIndex];
+                    int online = feeds.Count(f => f.Status == ProbeStatus.Up);
+                    CameraPageHeaderSubtitle.Text = $"{online}/{feeds.Count} online";
+                }
+
+                RefreshPaginationStatusBar();
+            }));
+        }
+
+        private void SyncCamerasFromConfiguration()
+        {
+            _cameraMonitorService?.SyncWithConfiguration(ApplicationOptions.Cameras);
+            RefreshCameraMenuState();
+            if (IsLoaded)
+            {
+                RefreshPagination(animate: false);
+            }
+        }
+
+        private void RefreshCameraMenuState()
+        {
+            int enabledCount = _cameraMonitorService?.ActiveFeeds.Count ?? 0;
+            int totalCount = ApplicationOptions.Cameras.Count;
+            string badgeText = enabledCount > 0
+                ? enabledCount.ToString()
+                : (totalCount > 0 ? $"0/{totalCount}" : string.Empty);
+
+            if (ManageCamerasMenu != null)
+            {
+                ManageCamerasMenu.InputGestureText = badgeText;
+            }
+            if (OverflowManageCamerasMenu != null)
+            {
+                OverflowManageCamerasMenu.InputGestureText = badgeText;
+            }
+            if (GoToCameraPageMenu != null)
+            {
+                GoToCameraPageMenu.Visibility = enabledCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+                GoToCameraPageMenu.InputGestureText = enabledCount > 0 ? enabledCount.ToString() : string.Empty;
+            }
+
+            RefreshGridCameraControls();
+        }
+
+        private void AddMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            RefreshCameraMenuState();
+        }
+
+        private void ViewMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            RefreshCameraMenuState();
+            RefreshQuickThemeMenu();
+        }
+
+        private void MainOverflowMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            RefreshCameraMenuState();
+        }
+
+        private void ManageCameras_Click(object sender, RoutedEventArgs e)
+        {
+            ManageCamerasWindow wnd = new ManageCamerasWindow
+            {
+                Owner = this
+            };
+            wnd.ShowDialog();
+            if (wnd.CamerasChanged)
+            {
+                SyncCamerasFromConfiguration();
+            }
+        }
+
+        private void AddCameraQuick_Click(object sender, RoutedEventArgs e)
+        {
+            CameraEditWindow editWnd = new CameraEditWindow
+            {
+                Owner = this
+            };
+            if (editWnd.ShowDialog() == true && editWnd.ResultCamera != null)
+            {
+                ApplicationOptions.Cameras.Add(editWnd.ResultCamera);
+                ConfigFile.SaveCameras();
+                SyncCamerasFromConfiguration();
+
+                if (editWnd.ResultCamera.IsEnabled)
+                {
+                    JumpToFirstCameraPage();
+                }
+            }
+        }
+
+        private void GoToCameraPage_Click(object sender, RoutedEventArgs e)
+        {
+            JumpToFirstCameraPage();
+        }
+
+        private void JumpToFirstCameraPage()
+        {
+            if (!HasActiveCameras || _cameraPages.Count == 0)
+            {
+                return;
+            }
+
+            if (HasRotatingCameraPages)
+            {
+                _isManualCameraView = false;
+                int target = _pages.Count;
+                if (target != _currentPageIndex)
+                {
+                    int dir = target >= _currentPageIndex ? 1 : -1;
+                    GoToPage(target, dir, resetTimer: true);
+                }
+            }
+            else
+            {
+                _isManualCameraView = true;
+                _manualCameraPageIndex = 0;
+                SyncActivePageContent(animate: true, direction: 1);
+                UpdatePageRotationTimer();
+                RefreshPaginationStatusBar();
+            }
+        }
+
+        private void BackToHostsPage_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isManualCameraView)
+            {
+                _isManualCameraView = false;
+                SyncActivePageContent(animate: true, direction: -1);
+                UpdatePageRotationTimer();
+                RefreshPaginationStatusBar();
+            }
+            else if (_currentPageIndex >= _pages.Count)
+            {
+                GoToPage(0, direction: -1, resetTimer: true);
+            }
+        }
+
+        private void GridCamerasInRotation_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingGridControls)
+            {
+                return;
+            }
+
+            ApplicationOptions.IsCameraPagesInRotationEnabled = GridCamerasInRotationCheckBox.IsChecked == true;
+            _isManualCameraView = false;
+            ConfigFile.SaveCameras();
+            RefreshPagination(animate: false);
+        }
+
+        private void GridCameraPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string tag)
+            {
+                string[] parts = tag.Split('x');
+                if (parts.Length == 2
+                    && int.TryParse(parts[0], out int cols)
+                    && int.TryParse(parts[1], out int rows))
+                {
+                    ApplicationOptions.CameraGridColumns = Math.Clamp(cols, 1, 4);
+                    ApplicationOptions.CameraGridRows = Math.Clamp(rows, 1, 4);
+                    ConfigFile.SaveCameras();
+                    RefreshPagination(animate: false);
+                }
+            }
         }
 
         private void SyncVisibleProbes(bool animate, int direction)
@@ -1383,6 +1840,7 @@ namespace vmPing.Views
                 return;
             }
 
+            _isManualCameraView = false;
             int wrapped = ((targetPage % _totalPages) + _totalPages) % _totalPages;
             if (wrapped == _currentPageIndex)
             {
@@ -1390,7 +1848,8 @@ namespace vmPing.Views
             }
 
             _currentPageIndex = wrapped;
-            SyncVisibleProbes(animate: true, direction: direction);
+            SyncActivePageContent(animate: true, direction: direction);
+            UpdatePageRotationTimer();
             RefreshPaginationStatusBar();
             RefreshResponsiveCardLayout();
 
@@ -1408,7 +1867,12 @@ namespace vmPing.Views
                 return;
             }
 
-            int intervalSec = Math.Clamp(ApplicationOptions.PageRotationIntervalSeconds, 3, 3600);
+            int baseSec = Math.Clamp(ApplicationOptions.PageRotationIntervalSeconds, 3, 3600);
+            int camSec = ApplicationOptions.CameraPageRotationIntervalSeconds;
+            int intervalSec = (IsCurrentPageCameraPage && camSec >= 3)
+                ? Math.Clamp(camSec, 3, 3600)
+                : baseSec;
+
             TimeSpan interval = TimeSpan.FromSeconds(intervalSec);
             if (_pageRotationTimer.Interval != interval)
             {
@@ -1417,6 +1881,7 @@ namespace vmPing.Views
 
             bool shouldRun = IsPagedMode
                 && _totalPages > 1
+                && !_isManualCameraView
                 && ApplicationOptions.IsPageRotationEnabled
                 && !_isRotationPausedByUser;
 
@@ -1438,13 +1903,14 @@ namespace vmPing.Views
 
         private void PageRotationTimer_Tick(object sender, EventArgs e)
         {
-            // Pause briefly if the user is dragging a card or choosing a grid layout.
-            if (_draggedProbe != null || (GridMenu != null && GridMenu.IsSubmenuOpen))
+            // Pause briefly if the user is dragging a card or interacting with any top-bar menu.
+            if (_draggedProbe != null
+                || (MainMenuBar != null && MainMenuBar.Items.OfType<MenuItem>().Any(m => m.IsSubmenuOpen)))
             {
                 return;
             }
 
-            if (IsPagedMode && _totalPages > 1)
+            if (IsPagedMode && _totalPages > 1 && !_isManualCameraView)
             {
                 GoToPage(_currentPageIndex + 1, direction: 1, resetTimer: false);
             }
@@ -1452,27 +1918,49 @@ namespace vmPing.Views
 
         private int CountDownOnPage(int pageIndex)
         {
-            if (pageIndex < 0 || pageIndex >= _pages.Count)
+            if (pageIndex < 0)
             {
                 return 0;
             }
 
-            int down = 0;
-            foreach (Probe p in _pages[pageIndex])
+            if (pageIndex < _pages.Count)
             {
-                if (p != null && !p.IsComment && (p.Status == ProbeStatus.Down || p.Status == ProbeStatus.Error))
+                int down = 0;
+                foreach (Probe p in _pages[pageIndex])
                 {
-                    down++;
+                    if (p != null && !p.IsComment && (p.Status == ProbeStatus.Down || p.Status == ProbeStatus.Error))
+                    {
+                        down++;
+                    }
                 }
+                return down;
             }
 
-            return down;
+            int camIdx = pageIndex - _pages.Count;
+            if (camIdx >= 0 && camIdx < _cameraPages.Count)
+            {
+                return _cameraPages[camIdx].Count(c => c.Status == ProbeStatus.Down || c.Status == ProbeStatus.Error);
+            }
+
+            return 0;
         }
 
         private string GetPageCategoryLabel(int pageIndex)
         {
-            if (pageIndex < 0 || pageIndex >= _pages.Count)
+            if (pageIndex < 0)
             {
+                return string.Empty;
+            }
+
+            if (pageIndex >= _pages.Count)
+            {
+                int camIdx = pageIndex - _pages.Count;
+                if (camIdx >= 0 && camIdx < _cameraPages.Count)
+                {
+                    return _cameraPages.Count > 1
+                        ? $"Cameras {camIdx + 1}/{_cameraPages.Count}"
+                        : "Cameras";
+                }
                 return string.Empty;
             }
 
@@ -1499,7 +1987,7 @@ namespace vmPing.Views
                 return;
             }
 
-            bool showPager = IsPagedMode && _totalPages > 1;
+            bool showPager = IsPagedMode && _totalPages > 1 && !_isManualCameraView;
             StatusBarPaginationChip.Visibility = showPager ? Visibility.Visible : Visibility.Collapsed;
             if (!showPager)
             {
@@ -1507,7 +1995,9 @@ namespace vmPing.Views
             }
 
             string activeCategoryLabel = GetPageCategoryLabel(_currentPageIndex);
-            string fullCounterText = ApplicationOptions.IsOneCategoryPerPageEnabled && !string.IsNullOrEmpty(activeCategoryLabel)
+            bool showSuffix = !string.IsNullOrEmpty(activeCategoryLabel)
+                && (ApplicationOptions.IsOneCategoryPerPageEnabled || IsCurrentPageCameraPage);
+            string fullCounterText = showSuffix
                 ? $"{_currentPageIndex + 1}/{_totalPages} · {activeCategoryLabel}"
                 : $"{_currentPageIndex + 1}/{_totalPages}";
             StatusBarPageCounterText.Text = fullCounterText;
@@ -1648,21 +2138,6 @@ namespace vmPing.Views
             ApplicationOptions.UiZoomPercent = clamped;
             RefreshViewModes();
             TrySaveVisualPreferences();
-        }
-
-        private void ZoomIn_Click(object sender, RoutedEventArgs e)
-        {
-            SetUiZoomPercent(ApplicationOptions.UiZoomPercent + 10);
-        }
-
-        private void ZoomOut_Click(object sender, RoutedEventArgs e)
-        {
-            SetUiZoomPercent(ApplicationOptions.UiZoomPercent - 10);
-        }
-
-        private void ZoomReset_Click(object sender, RoutedEventArgs e)
-        {
-            SetUiZoomPercent(100);
         }
 
         private void ZoomInExecute(object sender, ExecutedRoutedEventArgs e)
@@ -2527,15 +3002,15 @@ namespace vmPing.Views
 
         private void StartStopExecute(object sender, ExecutedRoutedEventArgs e)
         {
-            string toggleStatus = StartStopMenuHeader.Text;
+            bool shouldStop = Probe.ActiveCount > 0;
 
             foreach (Probe probe in _probes)
             {
-                if (toggleStatus == Strings.Toolbar_StopAll && probe.IsActive)
+                if (shouldStop && probe.IsActive)
                 {
                     probe.StartStop();
                 }
-                else if (toggleStatus == Strings.Toolbar_StartAll && !probe.IsActive)
+                else if (!shouldStop && !probe.IsActive)
                 {
                     probe.StartStop();
                 }
@@ -2611,6 +3086,7 @@ namespace vmPing.Views
                     LoadAliases();
                     ReloadActiveFavoriteIfChanged();
                 }
+                SyncCamerasFromConfiguration();
                 RefreshGuiState();
                 RefreshProbeColors();
                 RefreshTrayIcon();
@@ -3177,6 +3653,7 @@ namespace vmPing.Views
             {
                 _statusBarTimer.Stop();
                 _pageRotationTimer.Stop();
+                _cameraMonitorService?.Dispose();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
                 DownAlertManager.Clear();
@@ -3257,6 +3734,7 @@ namespace vmPing.Views
             {
                 _statusBarTimer.Stop();
                 _pageRotationTimer.Stop();
+                _cameraMonitorService?.Dispose();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
                 DownAlertManager.Clear();

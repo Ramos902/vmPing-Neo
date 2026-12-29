@@ -254,172 +254,111 @@
         <Menu x:Name="MainMenuBar"
               Grid.Row="0"
               Panel.ZIndex="20"
+              Background="{DynamicResource Theme.Panel.Background}"
               FontStretch="Normal"
               MouseLeave="MainMenuBar_MouseLeave">
             <Menu.Resources>
                 <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource MenuItemStyle}"/>
+                <Style x:Key="MenuPanelHostItemStyle" TargetType="{x:Type MenuItem}">
+                    <Setter Property="StaysOpenOnClick" Value="True"/>
+                    <Setter Property="Focusable" Value="False"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="{x:Type MenuItem}">
+                                <ContentPresenter ContentSource="Header" Margin="4,4"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
             </Menu.Resources>
             <Menu.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <DockPanel HorizontalAlignment="Stretch" LastChildFill="False" Background="{DynamicResource Theme.Panel.Background}"/>
+                    <DockPanel HorizontalAlignment="Stretch"
+                               LastChildFill="False"
+                               Margin="6,2"
+                               Background="{DynamicResource Theme.Panel.Background}"/>
                 </ItemsPanelTemplate>
             </Menu.ItemsPanel>
-            
-            <!-- Menu: Add Probe -->
-            <MenuItem x:Name="AddProbeMenu">
+
+            <!-- Menu 1: Add (Ping/TCP hosts, Cameras, Multi-input, Categories) -->
+            <MenuItem x:Name="AddMenu"
+                      Margin="0,0,2,0"
+                      SubmenuOpened="AddMenu_SubmenuOpened">
                 <MenuItem.Header>
-                    <AccessText Text="{x:Static resource:Strings.Toolbar_Add}" VerticalAlignment="Center"/>
+                    <AccessText Text="_Add" VerticalAlignment="Center"/>
                 </MenuItem.Header>
                 <MenuItem.Icon>
-                    <Image Source="{DynamicResource icon.add}" VerticalAlignment="Center" Width="16" Height="16"/>
+                    <Image Source="{DynamicResource icon.add}" VerticalAlignment="Center" Width="14" Height="14"/>
                 </MenuItem.Icon>
+                <MenuItem x:Name="AddProbeMenu"
+                          Header="Ping / TCP host"
+                          InputGestureText="Ctrl+A">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.add}" VerticalAlignment="Center" Width="14" Height="14"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem x:Name="AddCameraMenu"
+                          Header="Camera host..."
+                          Click="AddCameraQuick_Click">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.camera}" VerticalAlignment="Center" Width="15" Height="15"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem x:Name="MultiInputMenu"
+                          Header="Multiple hosts..."
+                          InputGestureText="F2">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.input-addresses}" VerticalAlignment="Center" Width="15" Height="15"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem x:Name="AddCategoryMenu"
+                          Header="Category..."
+                          Click="AddCategory_Click">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.category}" VerticalAlignment="Center" Width="15" Height="15"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem x:Name="ManageCamerasMenu"
+                          Header="Manage cameras..."
+                          Click="ManageCameras_Click">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.camera}" VerticalAlignment="Center" Width="15" Height="15"/>
+                    </MenuItem.Icon>
+                </MenuItem>
             </MenuItem>
 
-            <!-- Menu: Add Category Section -->
-            <MenuItem x:Name="AddCategoryMenu" Click="AddCategory_Click">
+            <!-- Menu 2: Start / Stop All -->
+            <MenuItem x:Name="StartStopMenu" Margin="0,0,2,0">
+                <MenuItem.Style>
+                    <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource MenuItemStyle}">
+                        <Setter Property="ToolTip" Value="Stop all hosts (F5)"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Path=(probes:Probe.ActiveCount)}" Value="0">
+                                <Setter Property="ToolTip" Value="Start all hosts (F5)"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </MenuItem.Style>
                 <MenuItem.Header>
-                    <TextBlock Text="Add category" VerticalAlignment="Center"/>
-                </MenuItem.Header>
-                <MenuItem.Icon>
-                    <Image Source="{DynamicResource icon.category}" VerticalAlignment="Center" Width="15" Height="15"/>
-                </MenuItem.Icon>
-            </MenuItem>
-
-            <!-- Menu: Grid & Rotating Pages Panel -->
-            <MenuItem x:Name="GridMenu" SubmenuOpened="GridMenu_SubmenuOpened">
-                <MenuItem.Header>
-                    <TextBlock x:Name="GridMenuHeaderText"
-                               Text="Grid"
-                               VerticalAlignment="Center"/>
-                </MenuItem.Header>
-                <MenuItem.Icon>
-                    <Image Source="{DynamicResource icon.columns-grid}" VerticalAlignment="Center" Width="16" Height="16"/>
-                </MenuItem.Icon>
-                <StackPanel Margin="4,4" Width="236">
-                    <!-- Live matrix selection preview -->
-                    <DockPanel Margin="0,0,0,6">
-                        <TextBlock Text="Grid layout"
-                                   FontWeight="SemiBold"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource Theme.Text}"
-                                   VerticalAlignment="Center"/>
-                        <TextBlock x:Name="GridMatrixPreviewText"
-                                   DockPanel.Dock="Right"
-                                   HorizontalAlignment="Right"
-                                   Text="All on 1 page"
-                                   FontSize="11.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Theme.Accent}"
-                                   VerticalAlignment="Center"/>
-                    </DockPanel>
-
-                    <!-- Interactive clickable Columns x Rows matrix (populated in code-behind) -->
-                    <Border Background="{DynamicResource Theme.Card.Background}"
-                            BorderBrush="{DynamicResource Theme.Card.Border}"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            Padding="5"
-                            MouseLeave="GridMatrixPanel_MouseLeave">
-                        <UniformGrid x:Name="GridMatrixPanel"
-                                     Rows="8"
-                                     Columns="8"/>
-                    </Border>
-
-                    <!-- Quick presets -->
-                    <WrapPanel Margin="0,7,0,4" Orientation="Horizontal">
-                        <Button x:Name="GridAllOnOneButton"
-                                Style="{StaticResource NocBarChipButtonStyle}"
-                                Content="All on 1 page"
-                                Click="GridAllOnOne_Click"
-                                Margin="0,0,4,4"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="3×3" Tag="3x3" Click="GridPreset_Click" Margin="0,0,4,4"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="4×3" Tag="4x3" Click="GridPreset_Click" Margin="0,0,4,4"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="4×4" Tag="4x4" Click="GridPreset_Click" Margin="0,0,4,4"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="5×4" Tag="5x4" Click="GridPreset_Click" Margin="0,0,4,4"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="6×4" Tag="6x4" Click="GridPreset_Click" Margin="0,0,0,4"/>
-                    </WrapPanel>
-
-                    <!-- Columns slider (1 to 10) -->
-                    <DockPanel Margin="0,2,0,4">
-                        <TextBlock Text="Cols"
-                                   FontSize="11.5"
-                                   Foreground="{DynamicResource Theme.Text.Secondary}"
-                                   Width="30"
-                                   VerticalAlignment="Center"/>
-                        <Label Content="{Binding ElementName=ColumnCount, Path=Value}"
-                               Foreground="{DynamicResource Theme.Text}"
-                               Padding="0"
-                               Margin="0,0,6,0"
-                               Width="22"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               HorizontalContentAlignment="Center"
-                               VerticalContentAlignment="Center"/>
-                        <Slider Name="ColumnCount"
-                                Style="{DynamicResource SliderStyle}"
-                                ValueChanged="ColumnCount_ValueChanged"
-                                Minimum="1"
-                                Maximum="10"
-                                Value="3"
-                                TickFrequency="1"
-                                SmallChange="1"
-                                TickPlacement="BottomRight"
-                                IsSnapToTickEnabled="True"
-                                Foreground="{DynamicResource Theme.Text.Secondary}"
-                                VerticalAlignment="Center"/>
-                    </DockPanel>
-
-                    <Border Height="1"
-                            Background="{DynamicResource Theme.Panel.Border}"
-                            Margin="0,4,0,6"/>
-
-                    <!-- Lateral page rotation controls -->
-                    <CheckBox x:Name="GridOneCategoryPerPageCheckBox"
-                              Content="1 category per page"
-                              FontSize="12"
-                              Foreground="{DynamicResource Theme.Text}"
-                              Margin="0,0,0,5"
-                              Click="GridOneCategoryPerPage_Click"/>
-
-                    <CheckBox x:Name="GridAutoRotateCheckBox"
-                              Content="Auto-rotate pages"
-                              FontSize="12"
-                              Foreground="{DynamicResource Theme.Text}"
-                              Click="GridAutoRotate_Click"/>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,5,0,4" VerticalAlignment="Center">
-                        <TextBlock Text="Every"
-                                   FontSize="11.5"
-                                   Foreground="{DynamicResource Theme.Text.Secondary}"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,6,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="5s" Tag="5" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="10s" Tag="10" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="15s" Tag="15" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="30s" Tag="30" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="60s" Tag="60" Click="GridRotationPreset_Click"/>
-                    </StackPanel>
-
-                    <CheckBox x:Name="GridJumpToDownCheckBox"
-                              Content="Jump to page on Down"
-                              FontSize="12"
-                              Foreground="{DynamicResource Theme.Text}"
-                              Margin="0,2,0,0"
-                              Click="GridJumpToDown_Click"/>
-                </StackPanel>
-            </MenuItem>
-
-            <!-- Menu: Start/Stop All -->
-            <MenuItem x:Name="StartStopMenu">
-                <MenuItem.Header>
-                    <AccessText Name="StartStopMenuHeader"
-                                VerticalAlignment="Center"
-                                Text="{Binding Path=(probes:Probe.ActiveCount), Converter={StaticResource ProbeCountToGlobalStartStopText}}"/>
+                    <AccessText Name="StartStopMenuHeader" VerticalAlignment="Center">
+                        <AccessText.Style>
+                            <Style TargetType="{x:Type AccessText}">
+                                <Setter Property="Text" Value="_Stop all"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Path=(probes:Probe.ActiveCount)}" Value="0">
+                                        <Setter Property="Text" Value="_Start all"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </AccessText.Style>
+                    </AccessText>
                 </MenuItem.Header>
                 <MenuItem.Icon>
                     <Image Name="StartStopMenuImage"
                            VerticalAlignment="Center"
-                           Width="16" Height="16">
+                           Width="15" Height="15">
                         <Image.Style>
                             <Style TargetType="{x:Type Image}">
                                 <Setter Property="Source" Value="{DynamicResource icon.stop-circle}"/>
@@ -434,27 +373,292 @@
                 </MenuItem.Icon>
             </MenuItem>
 
-            <!-- Menu: View Options -->
-            <MenuItem Header="View">
+            <!-- Subtle vertical group divider (Monitoring | Display) -->
+            <Separator Focusable="False" IsHitTestVisible="False">
+                <Separator.Template>
+                    <ControlTemplate TargetType="{x:Type Separator}">
+                        <Border Width="1"
+                                Height="16"
+                                Margin="5,0,7,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource Theme.Panel.Border}"
+                                SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Separator.Template>
+            </Separator>
+
+            <!-- Menu 3: Grid & Rotating Pages Panel -->
+            <MenuItem x:Name="GridMenu"
+                      Margin="0,0,2,0"
+                      SubmenuOpened="GridMenu_SubmenuOpened">
+                <MenuItem.Header>
+                    <TextBlock x:Name="GridMenuHeaderText"
+                               Text="Grid"
+                               VerticalAlignment="Center"/>
+                </MenuItem.Header>
+                <MenuItem.Icon>
+                    <Image Source="{DynamicResource icon.columns-grid}" VerticalAlignment="Center" Width="14" Height="14"/>
+                </MenuItem.Icon>
+                <MenuItem Style="{StaticResource MenuPanelHostItemStyle}">
+                    <MenuItem.Header>
+                        <StackPanel Width="244">
+                            <!-- Live matrix selection preview -->
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock Text="Grid layout"
+                                           FontWeight="SemiBold"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource Theme.Text}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="GridMatrixPreviewText"
+                                           DockPanel.Dock="Right"
+                                           HorizontalAlignment="Right"
+                                           Text="All on 1 page"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Theme.Accent}"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <!-- Interactive clickable Columns x Rows matrix (populated in code-behind) -->
+                            <Border Background="{DynamicResource Theme.Card.Background}"
+                                    BorderBrush="{DynamicResource Theme.Card.Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="5"
+                                    MouseLeave="GridMatrixPanel_MouseLeave">
+                                <UniformGrid x:Name="GridMatrixPanel"
+                                             Rows="8"
+                                             Columns="8"/>
+                            </Border>
+
+                            <!-- Quick presets -->
+                            <WrapPanel Margin="0,7,0,4" Orientation="Horizontal">
+                                <Button x:Name="GridAllOnOneButton"
+                                        Style="{StaticResource NocBarChipButtonStyle}"
+                                        Content="All on 1 page"
+                                        Click="GridAllOnOne_Click"
+                                        Margin="0,0,4,4"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="3×3" Tag="3x3" Click="GridPreset_Click" Margin="0,0,4,4"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="4×3" Tag="4x3" Click="GridPreset_Click" Margin="0,0,4,4"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="4×4" Tag="4x4" Click="GridPreset_Click" Margin="0,0,4,4"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="5×4" Tag="5x4" Click="GridPreset_Click" Margin="0,0,4,4"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="6×4" Tag="6x4" Click="GridPreset_Click" Margin="0,0,0,4"/>
+                            </WrapPanel>
+
+                            <!-- Columns slider (1 to 10) -->
+                            <DockPanel Margin="0,2,0,4">
+                                <TextBlock Text="Cols"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           Width="30"
+                                           VerticalAlignment="Center"/>
+                                <Label Content="{Binding ElementName=ColumnCount, Path=Value}"
+                                       Foreground="{DynamicResource Theme.Text}"
+                                       Padding="0"
+                                       Margin="0,0,6,0"
+                                       Width="22"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       HorizontalContentAlignment="Center"
+                                       VerticalContentAlignment="Center"/>
+                                <Slider Name="ColumnCount"
+                                        Style="{DynamicResource SliderStyle}"
+                                        ValueChanged="ColumnCount_ValueChanged"
+                                        Minimum="1"
+                                        Maximum="10"
+                                        Value="3"
+                                        TickFrequency="1"
+                                        SmallChange="1"
+                                        TickPlacement="BottomRight"
+                                        IsSnapToTickEnabled="True"
+                                        Foreground="{DynamicResource Theme.Text.Secondary}"
+                                        VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <Border Height="1"
+                                    Background="{DynamicResource Theme.Panel.Border}"
+                                    Margin="0,4,0,6"/>
+
+                            <!-- Lateral page rotation controls -->
+                            <CheckBox x:Name="GridOneCategoryPerPageCheckBox"
+                                      Content="1 category per page"
+                                      FontSize="12"
+                                      Foreground="{DynamicResource Theme.Text}"
+                                      Margin="0,0,0,5"
+                                      Click="GridOneCategoryPerPage_Click"/>
+
+                            <CheckBox x:Name="GridAutoRotateCheckBox"
+                                      Content="Auto-rotate pages"
+                                      FontSize="12"
+                                      Foreground="{DynamicResource Theme.Text}"
+                                      Click="GridAutoRotate_Click"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,4" VerticalAlignment="Center">
+                                <TextBlock Text="Every"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="5s" Tag="5" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="10s" Tag="10" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="15s" Tag="15" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="30s" Tag="30" Click="GridRotationPreset_Click" Margin="0,0,3,0"/>
+                                <Button Style="{StaticResource NocBarChipButtonStyle}" Content="60s" Tag="60" Click="GridRotationPreset_Click"/>
+                            </StackPanel>
+
+                            <CheckBox x:Name="GridJumpToDownCheckBox"
+                                      Content="Jump to page on Down"
+                                      FontSize="12"
+                                      Foreground="{DynamicResource Theme.Text}"
+                                      Margin="0,2,0,0"
+                                      Click="GridJumpToDown_Click"/>
+
+                            <!-- Camera pages layout & rotation (shown when cameras are configured) -->
+                            <StackPanel x:Name="GridCamerasSection" Visibility="Collapsed">
+                                <Border Height="1"
+                                        Background="{DynamicResource Theme.Panel.Border}"
+                                        Margin="0,7,0,6"/>
+                                <CheckBox x:Name="GridCamerasInRotationCheckBox"
+                                          Content="Include cameras in rotation"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource Theme.Text}"
+                                          Margin="0,0,0,5"
+                                          Click="GridCamerasInRotation_Click"/>
+                                <TextBlock Text="Camera grid"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           Margin="0,0,0,4"/>
+                                <WrapPanel x:Name="GridCameraPresetsPanel" Orientation="Horizontal">
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="1×1" Tag="1x1" Click="GridCameraPreset_Click" Margin="0,0,4,4"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="2×1" Tag="2x1" Click="GridCameraPreset_Click" Margin="0,0,4,4"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="2×2" Tag="2x2" Click="GridCameraPreset_Click" Margin="0,0,4,4"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="2×3" Tag="2x3" Click="GridCameraPreset_Click" Margin="0,0,4,4"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="3×2" Tag="3x2" Click="GridCameraPreset_Click" Margin="0,0,4,4"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="3×3" Tag="3x3" Click="GridCameraPreset_Click" Margin="0,0,4,4"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="4×3" Tag="4x3" Click="GridCameraPreset_Click" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </MenuItem.Header>
+                </MenuItem>
+            </MenuItem>
+
+            <!-- Menu 4: View (Full Screen, Cameras page, Zoom, Theme, Cards, Category Style, Status Bar) -->
+            <MenuItem x:Name="ViewMenu"
+                      Margin="0,0,2,0"
+                      SubmenuOpened="ViewMenu_SubmenuOpened">
+                <MenuItem.Header>
+                    <AccessText Text="_View" VerticalAlignment="Center"/>
+                </MenuItem.Header>
+                <MenuItem.Icon>
+                    <Image Source="{DynamicResource icon.view}" VerticalAlignment="Center" Width="15" Height="15"/>
+                </MenuItem.Icon>
+
                 <MenuItem x:Name="ToggleFullScreenMenu"
                           Header="Full Screen"
                           InputGestureText="F11"
                           IsCheckable="True"
                           Click="ToggleFullScreen_Click"/>
+                <MenuItem x:Name="GoToCameraPageMenu"
+                          Header="Cameras page"
+                          Visibility="Collapsed"
+                          Click="GoToCameraPage_Click">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.camera}" VerticalAlignment="Center" Width="15" Height="15"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
-                <MenuItem x:Name="ToggleChartsMenu"
-                          Header="Latency Charts"
-                          IsCheckable="True"
-                          Click="ToggleCharts_Click"/>
-                <MenuItem x:Name="TogglePingLogMenu"
-                          Header="Ping History Log"
-                          IsCheckable="True"
-                          Click="TogglePingLog_Click"/>
-                <MenuItem x:Name="ToggleHostIpMenu"
-                          Header="Host IP Below Title"
-                          IsCheckable="True"
-                          Click="ToggleHostIp_Click"/>
-                <MenuItem Header="Category Style">
+
+                <!-- Submenu: Display Zoom -->
+                <MenuItem x:Name="QuickZoomMenu" Header="Zoom" InputGestureText="100%">
+                    <MenuItem Style="{StaticResource MenuPanelHostItemStyle}">
+                        <MenuItem.Header>
+                            <StackPanel Width="228">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ZoomMenuValueText"
+                                               Text="100%"
+                                               Foreground="{DynamicResource Theme.Text}"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"
+                                               Width="44"
+                                               VerticalAlignment="Center"/>
+                                    <Slider x:Name="ZoomSlider"
+                                            Style="{DynamicResource SliderStyle}"
+                                            ValueChanged="ZoomSlider_ValueChanged"
+                                            Minimum="75"
+                                            Maximum="180"
+                                            Value="100"
+                                            TickFrequency="5"
+                                            SmallChange="5"
+                                            LargeChange="10"
+                                            TickPlacement="BottomRight"
+                                            IsSnapToTickEnabled="True"
+                                            Width="178"
+                                            Foreground="{DynamicResource Theme.Text.Secondary}"
+                                            Margin="4,4,0,4"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="85%" Tag="85" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="100%" Tag="100" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="125%" Tag="125" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource NocBarChipButtonStyle}" Content="150%" Tag="150" Click="ZoomPreset_Click"/>
+                                </StackPanel>
+                                <TextBlock Text="Shortcuts: Ctrl + Scroll · Ctrl + 0"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.Text.Secondary}"
+                                           Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </MenuItem.Header>
+                    </MenuItem>
+                </MenuItem>
+
+                <!-- Submenu: Theme -->
+                <MenuItem x:Name="QuickThemeMenu" Header="Theme">
+                    <MenuItem x:Name="ThemeSystemMenu" Header="Use Windows setting" Tag="System" IsCheckable="True" Click="QuickTheme_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="ThemeLightMenu" Header="Clean Light" Tag="Light" IsCheckable="True" Click="QuickTheme_Click"/>
+                    <MenuItem x:Name="ThemeDarkMenu" Header="Modern Dark" Tag="Dark" IsCheckable="True" Click="QuickTheme_Click"/>
+                    <MenuItem x:Name="ThemeNocSlateMenu" Header="NOC Slate" Tag="NocSlate" IsCheckable="True" Click="QuickTheme_Click"/>
+                    <MenuItem x:Name="ThemeNordMenu" Header="Nord" Tag="Nord" IsCheckable="True" Click="QuickTheme_Click"/>
+                    <MenuItem x:Name="ThemeEmeraldMenu" Header="Emerald Dark" Tag="Emerald" IsCheckable="True" Click="QuickTheme_Click"/>
+                    <MenuItem x:Name="ThemeHighContrastMenu" Header="High Contrast" Tag="HighContrast" IsCheckable="True" Click="QuickTheme_Click"/>
+                </MenuItem>
+
+                <!-- Submenu: Card Elements & Visuals -->
+                <MenuItem Header="Cards">
+                    <MenuItem x:Name="ToggleChartsMenu"
+                              Header="Latency Charts"
+                              IsCheckable="True"
+                              Click="ToggleCharts_Click"/>
+                    <MenuItem x:Name="TogglePingLogMenu"
+                              Header="Ping History Log"
+                              IsCheckable="True"
+                              Click="TogglePingLog_Click"/>
+                    <MenuItem x:Name="ToggleHostIpMenu"
+                              Header="Host IP Below Title"
+                              IsCheckable="True"
+                              Click="ToggleHostIp_Click"/>
+                    <MenuItem x:Name="ToggleIndividualStartStopMenu"
+                              Header="Individual Start/Stop Buttons"
+                              IsCheckable="True"
+                              Click="ToggleIndividualStartStop_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="ToggleCompactMenu"
+                              Header="Compact Mode"
+                              IsCheckable="True"
+                              Click="ToggleCompact_Click"/>
+                    <MenuItem x:Name="ToggleModernCardsMenu"
+                              Header="Modern Card Style"
+                              IsCheckable="True"
+                              Click="ToggleModernCards_Click"/>
+                    <MenuItem x:Name="ToggleDownPulseMenu"
+                              Header="Pulse Down Alerts"
+                              IsCheckable="True"
+                              Click="ToggleDownPulse_Click"/>
+                </MenuItem>
+
+                <!-- Submenu: Category Style -->
+                <MenuItem x:Name="CategoryStyleSubmenu" Header="Category Style">
                     <MenuItem x:Name="CategoryStyleBannerMenu"
                               Header="Banner + Accent Bar (Recommended)"
                               IsCheckable="True"
@@ -476,83 +680,12 @@
                               IsCheckable="True"
                               Click="ToggleOneCategoryPerPage_Click"/>
                 </MenuItem>
-                <MenuItem x:Name="ToggleCompactMenu"
-                          Header="Compact Mode"
-                          IsCheckable="True"
-                          Click="ToggleCompact_Click"/>
-                <MenuItem x:Name="ToggleModernCardsMenu"
-                          Header="Modern Card Style"
-                          IsCheckable="True"
-                          Click="ToggleModernCards_Click"/>
-                <MenuItem x:Name="ToggleDownPulseMenu"
-                          Header="Pulse Down Alerts"
-                          IsCheckable="True"
-                          Click="ToggleDownPulse_Click"/>
+
+                <Separator/>
                 <MenuItem x:Name="ToggleStatusBarMenu"
                           Header="Status Summary Bar"
                           IsCheckable="True"
                           Click="ToggleStatusBar_Click"/>
-                <MenuItem x:Name="ToggleIndividualStartStopMenu"
-                          Header="Individual Start/Stop Buttons"
-                          IsCheckable="True"
-                          Click="ToggleIndividualStartStop_Click"/>
-                <Separator/>
-                <MenuItem Header="Zoom In"
-                          InputGestureText="Ctrl++"
-                          Click="ZoomIn_Click"/>
-                <MenuItem Header="Zoom Out"
-                          InputGestureText="Ctrl+-"
-                          Click="ZoomOut_Click"/>
-                <MenuItem Header="Reset Zoom (100%)"
-                          InputGestureText="Ctrl+0"
-                          Click="ZoomReset_Click"/>
-            </MenuItem>
-
-            <!-- Menu: Quick Display Zoom -->
-            <MenuItem x:Name="QuickZoomMenu" Header="Zoom">
-                <StackPanel Margin="2,4">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="ZoomMenuValueText"
-                                   Text="100%"
-                                   Foreground="{DynamicResource Theme.Text}"
-                                   FontWeight="SemiBold"
-                                   FontSize="13"
-                                   Width="44"
-                                   VerticalAlignment="Center"/>
-                        <Slider x:Name="ZoomSlider"
-                                Style="{DynamicResource SliderStyle}"
-                                ValueChanged="ZoomSlider_ValueChanged"
-                                Minimum="75"
-                                Maximum="180"
-                                Value="100"
-                                TickFrequency="5"
-                                SmallChange="5"
-                                LargeChange="10"
-                                TickPlacement="BottomRight"
-                                IsSnapToTickEnabled="True"
-                                Width="180"
-                                Foreground="{DynamicResource Theme.Text.Secondary}"
-                                Margin="4,4,0,4"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0" HorizontalAlignment="Right">
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="85%" Tag="85" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="100%" Tag="100" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="125%" Tag="125" Click="ZoomPreset_Click" Margin="0,0,4,0"/>
-                        <Button Style="{StaticResource NocBarChipButtonStyle}" Content="150%" Tag="150" Click="ZoomPreset_Click"/>
-                    </StackPanel>
-                </StackPanel>
-            </MenuItem>
-
-            <!-- Menu: Quick Theme Switcher -->
-            <MenuItem x:Name="QuickThemeMenu" Header="Theme">
-                <MenuItem x:Name="ThemeSystemMenu" Header="Use Windows setting" Tag="System" IsCheckable="True" Click="QuickTheme_Click"/>
-                <Separator/>
-                <MenuItem x:Name="ThemeLightMenu" Header="Clean Light" Tag="Light" IsCheckable="True" Click="QuickTheme_Click"/>
-                <MenuItem x:Name="ThemeDarkMenu" Header="Modern Dark" Tag="Dark" IsCheckable="True" Click="QuickTheme_Click"/>
-                <MenuItem x:Name="ThemeNocSlateMenu" Header="NOC Slate" Tag="NocSlate" IsCheckable="True" Click="QuickTheme_Click"/>
-                <MenuItem x:Name="ThemeNordMenu" Header="Nord" Tag="Nord" IsCheckable="True" Click="QuickTheme_Click"/>
-                <MenuItem x:Name="ThemeEmeraldMenu" Header="Emerald Dark" Tag="Emerald" IsCheckable="True" Click="QuickTheme_Click"/>
-                <MenuItem x:Name="ThemeHighContrastMenu" Header="High Contrast" Tag="HighContrast" IsCheckable="True" Click="QuickTheme_Click"/>
             </MenuItem>
 
             <!-- Menu: Quick Full Screen exit button (shown only while in Full Screen) -->
@@ -563,8 +696,9 @@
                       Click="ToggleFullScreen_Click"/>
 
             <!-- Menu: Main menu dropdown -->
-            <MenuItem Width="40"
+            <MenuItem Width="38"
                       DockPanel.Dock="Right"
+                      SubmenuOpened="MainOverflowMenu_SubmenuOpened"
                       Template="{StaticResource TopLevelHeaderNoPaddingTemplate}">
                 <MenuItem.Icon>
                     <Image Source="{DynamicResource icon.chevron-circle-down}" VerticalAlignment="Center" HorizontalAlignment="Center" Width="16" Height="16"/>
@@ -576,13 +710,6 @@
                           InputGestureText="F10">
                     <MenuItem.Icon>
                         <Image Source="{DynamicResource icon.options}" VerticalAlignment="Center" Width="16" Height="16"/>
-                    </MenuItem.Icon>
-                </MenuItem>
-                <Separator/>
-                <!-- Menu: Multi-Input -->
-                <MenuItem Name="MultiInputMenu" Header="Multi-input" InputGestureText="F2">
-                    <MenuItem.Icon>
-                        <Image Source="{DynamicResource icon.input-addresses}" VerticalAlignment="Center" Width="16" Height="16"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <!-- Menu: History -->
@@ -614,6 +741,14 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
+                </MenuItem>
+                <!-- Menu: Manage Cameras -->
+                <MenuItem x:Name="OverflowManageCamerasMenu"
+                          Header="Manage cameras..."
+                          Click="ManageCameras_Click">
+                    <MenuItem.Icon>
+                        <Image Source="{DynamicResource icon.camera}" VerticalAlignment="Center" Width="15" Height="15"/>
+                    </MenuItem.Icon>
                 </MenuItem>
                 <Separator/>
                 <!-- Menu: Popup alerts -->
@@ -1710,6 +1845,82 @@
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             </ItemsControl>
+
+            <!-- Dedicated Rotating Camera Page Container (16:9 Grid independent of ping density) -->
+            <Grid x:Name="CameraPageContainer"
+                  Visibility="Collapsed"
+                  Margin="6"
+                  PreviewMouseDown="ProbeItemsControl_PreviewMouseDown">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="CameraPageTranslateTransform" X="0"/>
+                </Grid.RenderTransform>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Camera Page Banner Header -->
+                <Border Grid.Row="0"
+                        Background="{DynamicResource Theme.Probe.TitleBar.Background}"
+                        BorderBrush="{DynamicResource Theme.Card.Border}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="4,3,4,8"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource Theme.Accent}"/>
+
+                        <Image Grid.Column="1"
+                               Source="{DynamicResource icon.camera}"
+                               Width="18"
+                               Height="18"
+                               Margin="12,0,10,0"
+                               VerticalAlignment="Center"/>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,6">
+                            <TextBlock x:Name="CameraPageHeaderTitle"
+                                       Text="Cameras"
+                                       FontFamily="Segoe UI"
+                                       FontSize="{DynamicResource Category.TitleFontSize}"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Theme.Text}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CameraPageHeaderSubtitle"
+                                       Text=""
+                                       FontFamily="Segoe UI"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource Theme.Text.Secondary}"
+                                       Margin="12,2,0,0"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,10,0">
+                            <Button Style="{StaticResource NocBarChipButtonStyle}"
+                                    Content="Hosts"
+                                    FontSize="11.5"
+                                    Margin="0,0,6,0"
+                                    Click="BackToHostsPage_Click"/>
+                            <Button Style="{StaticResource NocBarChipButtonStyle}"
+                                    Content="Manage..."
+                                    FontSize="11.5"
+                                    Click="ManageCameras_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Camera Cards UniformGrid -->
+                <UniformGrid x:Name="CameraCardsGrid"
+                             Grid.Row="1"
+                             Columns="2"
+                             Rows="2"/>
+            </Grid>
         </Grid>
 
         <!-- Grafana-style NOC Bottom Status Summary Bar (fixed single-row height to prevent vertical layout jitter) -->

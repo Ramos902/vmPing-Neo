@@ -389,4 +389,31 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+
+    <!-- Icon: Camera (CCTV / Video Monitor) -->
+    <DrawingImage x:Key="icon.camera">
+        <DrawingImage.Drawing>
+            <DrawingGroup ClipGeometry="M0,0 V512 H576 V0 H0 Z">
+                <GeometryDrawing Brush="{DynamicResource Theme.Icon}" Geometry="F1 M576,512z M0,0z M336.2,64L47.8,64C21.4,64,0,85.4,0,111.8L0,400.2C0,426.6,21.4,448,47.8,448L336.2,448C362.6,448,384,426.6,384,400.2L384,111.8C384,85.4,362.6,64,336.2,64z M525.8,101.7L416,177.5 416,334.5 525.8,410.2C547.1,424.9,576,409.9,576,384.1L576,127.8C576,102.1,547.2,87,525.8,101.7z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Icon: View (Eye) -->
+    <DrawingImage x:Key="icon.view">
+        <DrawingImage.Drawing>
+            <DrawingGroup ClipGeometry="M0,0 V512 H512 V0 H0 Z">
+                <GeometryDrawing Geometry="M 32,256 C 136,88 376,88 480,256 C 376,424 136,424 32,256 Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{DynamicResource Theme.Icon}" Thickness="44" LineJoin="Round"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{DynamicResource Theme.Icon}">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="256,256" RadiusX="68" RadiusY="68"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
 </ResourceDictionary>

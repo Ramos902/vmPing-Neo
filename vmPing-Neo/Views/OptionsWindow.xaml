@@ -1214,6 +1214,71 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- Tab: Cameras -->
+            <TabItem Header="Cameras" Name="CamerasTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <DockPanel Margin="20,0,20,15" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Cameras"
+                                   Style="{StaticResource OptionHeaderTextStyle}"/>
+
+                        <!-- Camera Manager -->
+                        <DockPanel DockPanel.Dock="Top" Margin="0,10,0,20">
+                            <Button DockPanel.Dock="Right"
+                                    Style="{StaticResource ButtonStyle}"
+                                    Content="Manage cameras..."
+                                    Padding="12,5"
+                                    VerticalAlignment="Center"
+                                    Click="ManageCameras_Click"/>
+                            <TextBlock Name="OptionsCamerasSummaryText"
+                                       Text="0 cameras"
+                                       VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <!-- Display & Rotation -->
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Display"
+                                   Margin="0,6,0,8"
+                                   Style="{StaticResource OptionSubHeaderTextStyle}"/>
+
+                        <CheckBox DockPanel.Dock="Top"
+                                  Name="IsCameraPagesInRotationCheckBox"
+                                  Content="Include cameras in page rotation"
+                                  Margin="0,2,0,12"/>
+
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Margin="0,0,0,10">
+                            <TextBlock Text="Grid:" Width="105"/>
+                            <TextBox Name="CameraGridColumnsBox"
+                                     Width="50"
+                                     MaxLength="1"
+                                     ToolTip="Columns (1–4)"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                            <TextBlock Text="×" Margin="8,0"/>
+                            <TextBox Name="CameraGridRowsBox"
+                                     Width="50"
+                                     MaxLength="1"
+                                     ToolTip="Rows (1–4)"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Margin="0,0,0,12">
+                            <TextBlock Text="Page interval:" Width="105"/>
+                            <TextBox Name="CameraPageRotationIntervalBox"
+                                     Width="56"
+                                     MaxLength="4"
+                                     ToolTip="0 uses the default page rotation interval"
+                                     PreviewTextInput="NumericTextbox_PreviewTextInput"/>
+                            <TextBlock Text="seconds"
+                                       Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- Tab: Configuration -->
             <TabItem Header="Configuration" Name="ConfigurationTab">
                 <Grid Margin="20,0,20,15">

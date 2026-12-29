@@ -95,6 +95,13 @@ namespace vmPing.Configuration
         public static int PageRotationIntervalSeconds { get; set; } = 15;
         public static bool IsJumpToDownPageEnabled { get; set; } = true;
 
+        // Cameras.
+        public static List<CameraConfig> Cameras { get; set; } = new List<CameraConfig>();
+        public static int CameraGridColumns { get; set; } = 2;
+        public static int CameraGridRows { get; set; } = 2;
+        public static bool IsCameraPagesInRotationEnabled { get; set; } = true;
+        public static int CameraPageRotationIntervalSeconds { get; set; } = 0;
+
         static ApplicationOptions()
         {
             // Set the default ping data.
@@ -179,6 +186,12 @@ namespace vmPing.Configuration
             IsPageRotationEnabled = true;
             PageRotationIntervalSeconds = 15;
             IsJumpToDownPageEnabled = true;
+
+            Cameras = new List<CameraConfig>();
+            CameraGridColumns = 2;
+            CameraGridRows = 2;
+            IsCameraPagesInRotationEnabled = true;
+            CameraPageRotationIntervalSeconds = 0;
 
             UpdatePingOptions();
         }

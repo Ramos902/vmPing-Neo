@@ -53,6 +53,7 @@ namespace vmPing.Views
                 PopulateAdvancedOptions();
                 PopulateWindowOptions();
                 PopulateThemeOptions();
+                PopulateCameraOptions();
                 PopulateConfigurationTab();
             }
             finally
@@ -354,6 +355,7 @@ namespace vmPing.Views
             SaveLogOutputOptions();
             SaveAdvancedOptions();
             SaveThemeOptions();
+            SaveCameraOptions();
             SaveWindowOptions();
 
             if (SaveAsDefaults.IsChecked == true)
@@ -373,7 +375,8 @@ namespace vmPing.Views
                 && ValidateAudioAlertOptions()
                 && ValidateLogOutputOptions()
                 && ValidateAdvancedOptions()
-                && ValidateThemeOptions();
+                && ValidateThemeOptions()
+                && ValidateCameraOptions();
         }
 
         private static bool IsInRange(string text, int min, int max)
@@ -841,6 +844,69 @@ namespace vmPing.Views
             ApplicationOptions.CustomThemeName = selected.IsBuiltIn ? string.Empty : selected.Name;
 
             ThemeManager.SetMode(ApplicationOptions.Theme);
+        }
+
+        private void PopulateCameraOptions()
+        {
+            IsCameraPagesInRotationCheckBox.IsChecked = ApplicationOptions.IsCameraPagesInRotationEnabled;
+            CameraGridColumnsBox.Text = Math.Clamp(ApplicationOptions.CameraGridColumns, 1, 4).ToString();
+            CameraGridRowsBox.Text = Math.Clamp(ApplicationOptions.CameraGridRows, 1, 4).ToString();
+            CameraPageRotationIntervalBox.Text = Math.Clamp(ApplicationOptions.CameraPageRotationIntervalSeconds, 0, 3600).ToString();
+            RefreshCameraSummary();
+        }
+
+        private void RefreshCameraSummary()
+        {
+            int total = ApplicationOptions.Cameras.Count;
+            int enabled = ApplicationOptions.Cameras.Count(c => c.IsEnabled);
+            OptionsCamerasSummaryText.Text = total == 0
+                ? "0 cameras"
+                : (enabled == total
+                    ? $"{total} {(total == 1 ? "camera" : "cameras")}"
+                    : $"{enabled} of {total} active");
+        }
+
+        private bool ValidateCameraOptions()
+        {
+            if (!IsInRange(CameraGridColumnsBox.Text, 1, 4))
+            {
+                ShowError("Enter between 1 and 4 camera columns.", CamerasTab, CameraGridColumnsBox);
+                return false;
+            }
+            if (!IsInRange(CameraGridRowsBox.Text, 1, 4))
+            {
+                ShowError("Enter between 1 and 4 camera rows.", CamerasTab, CameraGridRowsBox);
+                return false;
+            }
+            if (!IsInRange(CameraPageRotationIntervalBox.Text, 0, 3600))
+            {
+                ShowError("Enter a camera page interval between 0 and 3600 seconds.", CamerasTab, CameraPageRotationIntervalBox);
+                return false;
+            }
+            return true;
+        }
+
+        private void SaveCameraOptions()
+        {
+            ApplicationOptions.IsCameraPagesInRotationEnabled = IsCameraPagesInRotationCheckBox.IsChecked == true;
+            ApplicationOptions.CameraGridColumns = int.Parse(CameraGridColumnsBox.Text);
+            ApplicationOptions.CameraGridRows = int.Parse(CameraGridRowsBox.Text);
+            ApplicationOptions.CameraPageRotationIntervalSeconds = int.Parse(CameraPageRotationIntervalBox.Text);
+        }
+
+        private void ManageCameras_Click(object sender, RoutedEventArgs e)
+        {
+            ManageCamerasWindow wnd = new ManageCamerasWindow
+            {
+                Owner = this
+            };
+            wnd.ShowDialog();
+            if (wnd.CamerasChanged)
+            {
+                ConfigurationReloaded = true;
+                PopulateCameraOptions();
+                PopulateConfigurationTab();
+            }
         }
 
         // Allows digits and a minus sign, for positions left of or above the main monitor.

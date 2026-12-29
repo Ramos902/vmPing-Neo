@@ -227,7 +227,8 @@ namespace vmPing.Configuration
                     new XElement("aliases"),
                     new XElement("favorites"),
                     GenerateConfigurationNode(),
-                    new XElement("themes")));
+                    new XElement("themes"),
+                    new XElement("cameras")));
             WriteSafely(xd.Save);
         }
 
@@ -308,8 +309,49 @@ namespace vmPing.Configuration
                 root.Descendants("configuration").Remove();
                 root.Descendants("colors").Remove();
                 root.Descendants("themes").Remove();
+                root.Descendants("cameras").Remove();
                 root.Add(GenerateConfigurationNode());
                 root.Add(GenerateThemesNode());
+                root.Add(GenerateCamerasNode());
+
+                WriteSafely(xd.Save);
+            }
+            catch (Exception ex)
+            {
+                Util.ShowError($"{Strings.Error_WriteConfig} {ex.Message}");
+            }
+        }
+
+        // Saves only the <cameras> section and camera display options without altering other unsaved settings.
+        public static void SaveCameras()
+        {
+            if (!IsReady())
+            {
+                return;
+            }
+
+            try
+            {
+                XDocument xd = XDocument.Load(FilePath);
+                XElement root = GetRootElement(xd)
+                    ?? throw new XmlException("Invalid configuration file.");
+
+                XElement configuration = root.Element("configuration");
+                if (configuration == null)
+                {
+                    configuration = GenerateConfigurationNode();
+                    root.Add(configuration);
+                }
+                else
+                {
+                    SetOption(configuration, "CameraGridColumns", ApplicationOptions.CameraGridColumns);
+                    SetOption(configuration, "CameraGridRows", ApplicationOptions.CameraGridRows);
+                    SetOption(configuration, "IsCameraPagesInRotationEnabled", ApplicationOptions.IsCameraPagesInRotationEnabled);
+                    SetOption(configuration, "CameraPageRotationIntervalSeconds", ApplicationOptions.CameraPageRotationIntervalSeconds);
+                }
+
+                root.Elements("cameras").Remove();
+                root.Add(GenerateCamerasNode());
 
                 WriteSafely(xd.Save);
             }
@@ -455,8 +497,78 @@ namespace vmPing.Configuration
                 Node("PageRows", ApplicationOptions.PageRows),
                 Node("IsPageRotationEnabled", ApplicationOptions.IsPageRotationEnabled),
                 Node("PageRotationIntervalSeconds", ApplicationOptions.PageRotationIntervalSeconds),
-                Node("IsJumpToDownPageEnabled", ApplicationOptions.IsJumpToDownPageEnabled)
+                Node("IsJumpToDownPageEnabled", ApplicationOptions.IsJumpToDownPageEnabled),
+                Node("CameraGridColumns", ApplicationOptions.CameraGridColumns),
+                Node("CameraGridRows", ApplicationOptions.CameraGridRows),
+                Node("IsCameraPagesInRotationEnabled", ApplicationOptions.IsCameraPagesInRotationEnabled),
+                Node("CameraPageRotationIntervalSeconds", ApplicationOptions.CameraPageRotationIntervalSeconds)
             );
+        }
+
+        private static XElement GenerateCamerasNode()
+        {
+            return new XElement("cameras", ApplicationOptions.Cameras.Select(GenerateCameraNode));
+        }
+
+        internal static XElement GenerateCameraNode(CameraConfig camera)
+        {
+            camera.Normalize();
+
+            XElement Node(string name, object value) =>
+                new XElement("option", new XAttribute("name", name), value ?? string.Empty);
+
+            return new XElement("camera",
+                new XAttribute("id", camera.Id),
+                new XAttribute("name", camera.Name),
+                new XAttribute("enabled", camera.IsEnabled),
+                new XAttribute("mode", camera.StreamMode),
+                new XAttribute("preset", camera.Preset),
+                new XAttribute("alertOnDown", camera.AlertOnDown),
+                Node("Host", camera.Host),
+                Node("HttpPort", camera.HttpPort),
+                Node("RtspPort", camera.RtspPort),
+                Node("Channel", camera.Channel),
+                Node("CustomSnapshotUrl", camera.CustomSnapshotUrl),
+                Node("CustomRtspUrl", camera.CustomRtspUrl),
+                Node("CustomRtspHdUrl", camera.CustomRtspHdUrl),
+                Node("Username", ProtectConfigSecret(camera.Username)),
+                Node("Password", ProtectConfigSecret(camera.Password)),
+                Node("SnapshotIntervalSeconds", camera.SnapshotIntervalSeconds),
+                Node("FailureThreshold", camera.FailureThreshold));
+        }
+
+        private static string ProtectConfigSecret(string plainText)
+        {
+            if (string.IsNullOrEmpty(plainText))
+            {
+                return string.Empty;
+            }
+
+            return "enc:" + StringCipher.Encrypt(plainText);
+        }
+
+        private static string UnprotectConfigSecret(string storedValue)
+        {
+            if (string.IsNullOrEmpty(storedValue))
+            {
+                return string.Empty;
+            }
+
+            if (storedValue.StartsWith("enc:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    return StringCipher.Decrypt(storedValue.Substring(4));
+                }
+                catch
+                {
+                    // Avoid failing the entire config load if the XML was copied from another machine/user.
+                    return string.Empty;
+                }
+            }
+
+            // Allow manually edited plain-text values in vmPing-Neo.xml; they will be protected on next save.
+            return storedValue;
         }
 
         private static XElement GenerateThemesNode()
@@ -533,6 +645,7 @@ namespace vmPing.Configuration
 
                 LoadAppOptions(root.SelectNodes("configuration/option"));
                 LoadThemes(root.SelectNodes("themes/theme"));
+                LoadCameras(root.SelectNodes("cameras/camera"));
                 if (root.SelectSingleNode("themes") == null)
                 {
                     UpgradeColors(root.SelectNodes("colors/option"));
@@ -545,6 +658,71 @@ namespace vmPing.Configuration
             {
                 Util.ShowError($"{Strings.Error_LoadConfig} {ex.Message}");
             }
+        }
+
+        private static void LoadCameras(XmlNodeList nodes)
+        {
+            if (nodes == null)
+            {
+                return;
+            }
+
+            foreach (XmlNode node in nodes)
+            {
+                CameraConfig camera = ReadCamera(node);
+                if (camera != null)
+                {
+                    ApplicationOptions.Cameras.Add(camera);
+                }
+            }
+        }
+
+        internal static CameraConfig ReadCamera(XmlNode node)
+        {
+            string name = node.Attributes?["name"]?.Value?.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
+
+            CameraConfig camera = new CameraConfig
+            {
+                Id = node.Attributes?["id"]?.Value?.Trim(),
+                Name = name
+            };
+
+            if (bool.TryParse(node.Attributes?["enabled"]?.Value, out bool enabled))
+            {
+                camera.IsEnabled = enabled;
+            }
+            if (Enum.TryParse(node.Attributes?["mode"]?.Value, out CameraStreamMode mode) && Enum.IsDefined(typeof(CameraStreamMode), mode))
+            {
+                camera.StreamMode = mode;
+            }
+            if (Enum.TryParse(node.Attributes?["preset"]?.Value, out CameraPreset preset) && Enum.IsDefined(typeof(CameraPreset), preset))
+            {
+                camera.Preset = preset;
+            }
+            if (bool.TryParse(node.Attributes?["alertOnDown"]?.Value, out bool alertOnDown))
+            {
+                camera.AlertOnDown = alertOnDown;
+            }
+
+            Dictionary<string, string> options = ToOptions(node.SelectNodes("option"));
+            ApplyString("Host", v => camera.Host = v, options);
+            ApplyInt("HttpPort", 1, 65535, v => camera.HttpPort = v, options);
+            ApplyInt("RtspPort", 1, 65535, v => camera.RtspPort = v, options);
+            ApplyInt("Channel", 1, 64, v => camera.Channel = v, options);
+            ApplyString("CustomSnapshotUrl", v => camera.CustomSnapshotUrl = v, options);
+            ApplyString("CustomRtspUrl", v => camera.CustomRtspUrl = v, options);
+            ApplyString("CustomRtspHdUrl", v => camera.CustomRtspHdUrl = v, options);
+            ApplyString("Username", v => camera.Username = UnprotectConfigSecret(v), options);
+            ApplyString("Password", v => camera.Password = UnprotectConfigSecret(v), options);
+            ApplyInt("SnapshotIntervalSeconds", 1, 60, v => camera.SnapshotIntervalSeconds = v, options);
+            ApplyInt("FailureThreshold", 1, 20, v => camera.FailureThreshold = v, options);
+
+            camera.Normalize();
+            return camera;
         }
 
         private static void LoadThemes(XmlNodeList nodes)
@@ -751,6 +929,10 @@ namespace vmPing.Configuration
             ApplyBool("IsPageRotationEnabled", v => ApplicationOptions.IsPageRotationEnabled = v, options);
             ApplyInt("PageRotationIntervalSeconds", 3, 3600, v => ApplicationOptions.PageRotationIntervalSeconds = v, options);
             ApplyBool("IsJumpToDownPageEnabled", v => ApplicationOptions.IsJumpToDownPageEnabled = v, options);
+            ApplyInt("CameraGridColumns", 1, 4, v => ApplicationOptions.CameraGridColumns = v, options);
+            ApplyInt("CameraGridRows", 1, 4, v => ApplicationOptions.CameraGridRows = v, options);
+            ApplyBool("IsCameraPagesInRotationEnabled", v => ApplicationOptions.IsCameraPagesInRotationEnabled = v, options);
+            ApplyInt("CameraPageRotationIntervalSeconds", 0, 3600, v => ApplicationOptions.CameraPageRotationIntervalSeconds = v, options);
 
             // Loaded last, since a value that can't be decrypted stops the load with an error.
             if (options.TryGetValue("EmailUser", out string emailUser) && emailUser.Length > 0)
