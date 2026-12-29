@@ -9,6 +9,7 @@
         MinHeight="360"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Theme.Window.Background}"
+        Loaded="Window_Loaded"
         PreviewKeyDown="Window_PreviewKeyDown">
 
     <Grid>
@@ -30,7 +31,8 @@
                             CornerRadius="4"
                             Padding="8,3"
                             Margin="0,0,8,0">
-                        <TextBlock Text="{Binding ModeBadge}"
+                        <TextBlock x:Name="ModeBadgeText"
+                                   Text="{Binding ModeBadge}"
                                    FontFamily="Consolas"
                                    FontWeight="Bold"
                                    FontSize="12"
@@ -68,12 +70,14 @@
         </Border>
 
         <!-- Full Viewport -->
-        <Grid Grid.Row="1" Background="#070A0F" Margin="10">
-            <Image Source="{Binding CurrentFrame}"
+        <Grid Grid.Row="1" Background="#070A0F" Margin="10" ClipToBounds="True">
+            <!-- Snapshot mode binds to CameraFeed.CurrentFrame; RTSP mode renders its own HD stream here -->
+            <Image x:Name="ZoomVideoImage"
+                   Source="{Binding CurrentFrame}"
                    Stretch="Uniform"
                    RenderOptions.BitmapScalingMode="HighQuality"/>
 
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel x:Name="EmptyPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel.Style>
                     <Style TargetType="{x:Type StackPanel}">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -90,13 +94,30 @@
                        Opacity="0.45"
                        HorizontalAlignment="Center"
                        Margin="0,0,0,12"/>
-                <TextBlock Text="{Binding StatusMessage}"
+                <TextBlock x:Name="PlaceholderStatusText"
+                           Text="{Binding StatusMessage}"
                            FontSize="15"
                            Foreground="#C9D4E0"
                            TextAlignment="Center"
                            TextWrapping="Wrap"
                            MaxWidth="460"/>
             </StackPanel>
+
+            <!-- Subtle HD Stream Status Pill (RTSP zoom only, hidden once HD live) -->
+            <Border x:Name="HdStatusPill"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="10"
+                    Padding="8,4"
+                    CornerRadius="4"
+                    Background="#CC0D1117"
+                    Visibility="Collapsed">
+                <TextBlock x:Name="HdStatusPillText"
+                           Text="Connecting HD..."
+                           FontFamily="Segoe UI"
+                           FontSize="11.5"
+                           Foreground="#E6EDF3"/>
+            </Border>
         </Grid>
 
         <!-- Footer -->
@@ -125,7 +146,8 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding StatusMessage}"
+                    <TextBlock x:Name="FooterStatusMessageText"
+                               Text="{Binding StatusMessage}"
                                FontSize="12.5"
                                Foreground="{DynamicResource Theme.Text.Secondary}"
                                Margin="0,0,14,0"/>

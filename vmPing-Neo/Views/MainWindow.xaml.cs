@@ -1468,7 +1468,7 @@ namespace vmPing.Views
                 CameraPageContainer.Visibility = Visibility.Visible;
 
                 RenderCameraPage(camFeeds, camPageIndex);
-                _cameraMonitorService.SetVisibleCameras(camFeeds.Select(f => f.Id));
+                UpdateVisibleCamerasForCurrentPage();
 
                 if (animate && direction != 0 && CameraPageTranslateTransform != null)
                 {
@@ -1486,8 +1486,29 @@ namespace vmPing.Views
                     ProbeItemsControl.Visibility = Visibility.Visible;
                 }
 
-                _cameraMonitorService?.SetVisibleCameras(Array.Empty<string>());
+                UpdateVisibleCamerasForCurrentPage();
                 SyncVisibleProbes(animate, direction);
+            }
+        }
+
+        private void UpdateVisibleCamerasForCurrentPage()
+        {
+            if (_cameraMonitorService == null)
+            {
+                return;
+            }
+
+            bool windowShowing = IsVisible && !_isHiddenToTray && WindowState != WindowState.Minimized;
+            if (windowShowing && IsCurrentPageCameraPage && _cameraPages.Count > 0)
+            {
+                int camPageIndex = _isManualCameraView
+                    ? Math.Clamp(_manualCameraPageIndex, 0, _cameraPages.Count - 1)
+                    : Math.Clamp(_currentPageIndex - _pages.Count, 0, _cameraPages.Count - 1);
+                _cameraMonitorService.SetVisibleCameras(_cameraPages[camPageIndex].Select(f => f.Id));
+            }
+            else
+            {
+                _cameraMonitorService.SetVisibleCameras(Array.Empty<string>());
             }
         }
 
@@ -1521,19 +1542,38 @@ namespace vmPing.Views
                 effectiveRows = Math.Min(configRows, (count + effectiveCols - 1) / effectiveCols);
             }
 
-            CameraCardsGrid.Columns = Math.Max(1, effectiveCols);
-            CameraCardsGrid.Rows = Math.Max(1, effectiveRows);
-            CameraCardsGrid.Children.Clear();
+            int targetCols = Math.Max(1, effectiveCols);
+            int targetRows = Math.Max(1, effectiveRows);
+            CameraCardsGrid.Columns = targetCols;
+            CameraCardsGrid.Rows = targetRows;
 
-            foreach (CameraFeed feed in feeds)
+            bool sameCards = CameraCardsGrid.Children.Count == feeds.Count;
+            if (sameCards)
             {
-                CameraCardControl card = new CameraCardControl
+                for (int i = 0; i < feeds.Count; i++)
                 {
-                    DataContext = feed
-                };
-                card.CameraClicked += CameraCard_CameraClicked;
-                card.RefreshRequested += CameraCard_RefreshRequested;
-                CameraCardsGrid.Children.Add(card);
+                    if (!(CameraCardsGrid.Children[i] is CameraCardControl existing) || !ReferenceEquals(existing.DataContext, feeds[i]))
+                    {
+                        sameCards = false;
+                        break;
+                    }
+                }
+            }
+
+            if (!sameCards)
+            {
+                CameraCardsGrid.Children.Clear();
+
+                foreach (CameraFeed feed in feeds)
+                {
+                    CameraCardControl card = new CameraCardControl
+                    {
+                        DataContext = feed
+                    };
+                    card.CameraClicked += CameraCard_CameraClicked;
+                    card.RefreshRequested += CameraCard_RefreshRequested;
+                    CameraCardsGrid.Children.Add(card);
+                }
             }
 
             if (CameraPageHeaderTitle != null)
@@ -1578,7 +1618,7 @@ namespace vmPing.Views
                 return;
             }
 
-            CameraZoomWindow zoomWnd = new CameraZoomWindow(feed, id => _cameraMonitorService.TriggerRefresh(id))
+            CameraZoomWindow zoomWnd = new CameraZoomWindow(feed, _cameraMonitorService)
             {
                 Owner = this
             };
@@ -1593,7 +1633,7 @@ namespace vmPing.Views
             }
         }
 
-        private void CameraMonitorService_FeedStatusChanged(object sender, CameraFeed feed)
+        private void CameraMonitorService_FeedStatusChanged(object sender, CameraFeedStatusChangedEventArgs e)
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -3601,6 +3641,7 @@ namespace vmPing.Views
             Visibility = Visibility.Hidden;
             WindowState = WindowState.Minimized;
             _isHiddenToTray = true;
+            UpdateVisibleCamerasForCurrentPage();
         }
 
         private void RestoreFromTray()
@@ -3611,6 +3652,7 @@ namespace vmPing.Views
             Show();
             WindowState = WindowState.Normal;
             RefreshTrayIcon();
+            UpdateVisibleCamerasForCurrentPage();
         }
 
         // Shows the tray icon if it's set to always show or the window is hidden to the tray. Otherwise hides it.
@@ -3654,6 +3696,7 @@ namespace vmPing.Views
                 _statusBarTimer.Stop();
                 _pageRotationTimer.Stop();
                 _cameraMonitorService?.Dispose();
+                LibVlcEngine.Shutdown();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
                 DownAlertManager.Clear();
@@ -3684,7 +3727,10 @@ namespace vmPing.Views
             if (WindowState == WindowState.Minimized && ApplicationOptions.IsMinimizeToTrayEnabled)
             {
                 HideToTray();
+                return;
             }
+
+            UpdateVisibleCamerasForCurrentPage();
         }
 
         private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -3735,6 +3781,7 @@ namespace vmPing.Views
                 _statusBarTimer.Stop();
                 _pageRotationTimer.Stop();
                 _cameraMonitorService?.Dispose();
+                LibVlcEngine.Shutdown();
                 DownAlertManager.StateChanged -= DownAlertManager_StateChanged;
                 DownAlertManager.ProbeWentDown -= DownAlertManager_ProbeWentDown;
                 DownAlertManager.Clear();

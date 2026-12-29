@@ -28,22 +28,56 @@ namespace vmPing.Services
         public BitmapSource PreviewFrame { get; set; }
     }
 
+    public class CameraFeedStatusChangedEventArgs : EventArgs
+    {
+        public CameraFeed Feed { get; }
+        public ProbeStatus PreviousStatus { get; }
+        public ProbeStatus NewStatus { get; }
+
+        public CameraFeedStatusChangedEventArgs(CameraFeed feed, ProbeStatus previousStatus, ProbeStatus newStatus)
+        {
+            Feed = feed;
+            PreviousStatus = previousStatus;
+            NewStatus = newStatus;
+        }
+    }
+
     /// <summary>
-    /// Coordinates background HTTP snapshot polling (and lightweight RTSP reachability checks in Stage 1)
-    /// for configured cameras, decoding frozen BitmapImages off the UI thread for stable 24/7 memory usage.
+    /// Coordinates HTTP snapshot polling and live LibVLC RTSP decoding for configured cameras.
+    /// RTSP streams run only while visible on screen (auto-pausing off-screen with lightweight TCP/OPTIONS checks).
     /// </summary>
     public sealed class CameraMonitorService : IDisposable
     {
         private sealed class FeedWorker : IDisposable
         {
+            private int _zoomActive;
+            private int _reconnectRequested;
+
             public CameraFeed Feed { get; }
             public CancellationTokenSource StopCts { get; } = new CancellationTokenSource();
             public SemaphoreSlim WakeSignal { get; } = new SemaphoreSlim(0, 1);
             public Task LoopTask { get; set; }
 
+            public bool IsZoomActive
+            {
+                get => Volatile.Read(ref _zoomActive) != 0;
+                set => Volatile.Write(ref _zoomActive, value ? 1 : 0);
+            }
+
             public FeedWorker(CameraFeed feed)
             {
                 Feed = feed;
+            }
+
+            public void RequestReconnect()
+            {
+                Interlocked.Exchange(ref _reconnectRequested, 1);
+                TriggerNow();
+            }
+
+            public bool ConsumeReconnectRequest()
+            {
+                return Interlocked.Exchange(ref _reconnectRequested, 0) != 0;
             }
 
             public void TriggerNow()
@@ -78,7 +112,7 @@ namespace vmPing.Services
 
         public ObservableCollection<CameraFeed> ActiveFeeds { get; } = new ObservableCollection<CameraFeed>();
 
-        public event EventHandler<CameraFeed> FeedStatusChanged;
+        public event EventHandler<CameraFeedStatusChangedEventArgs> FeedStatusChanged;
 
         public CameraMonitorService(Dispatcher dispatcher)
         {
@@ -130,7 +164,7 @@ namespace vmPing.Services
 
         public void SetVisibleCameras(IEnumerable<string> cameraIds)
         {
-            List<FeedWorker> newlyVisible = new List<FeedWorker>();
+            List<FeedWorker> changedWorkers = new List<FeedWorker>();
 
             lock (_syncLock)
             {
@@ -140,13 +174,14 @@ namespace vmPing.Services
 
                 foreach (KeyValuePair<string, FeedWorker> entry in _workers)
                 {
-                    bool wasVisible = _visibleCameraIds.Contains(entry.Key);
+                    bool wasVisible = entry.Value.Feed.IsVisibleOnScreen;
                     bool isNowVisible = nextVisible.Contains(entry.Key);
                     entry.Value.Feed.IsVisibleOnScreen = isNowVisible;
 
-                    if (isNowVisible && !wasVisible)
+                    // Wake both newly visible (start RTSP / immediate snapshot) and newly hidden (pause RTSP off-screen).
+                    if (isNowVisible != wasVisible)
                     {
-                        newlyVisible.Add(entry.Value);
+                        changedWorkers.Add(entry.Value);
                     }
                 }
 
@@ -157,8 +192,48 @@ namespace vmPing.Services
                 }
             }
 
-            foreach (FeedWorker worker in newlyVisible)
+            foreach (FeedWorker worker in changedWorkers)
             {
+                worker.TriggerNow();
+            }
+        }
+
+        public void PauseGridStreamForZoom(string cameraId)
+        {
+            if (string.IsNullOrWhiteSpace(cameraId))
+            {
+                return;
+            }
+
+            FeedWorker worker = null;
+            lock (_syncLock)
+            {
+                _workers.TryGetValue(cameraId, out worker);
+            }
+
+            if (worker != null)
+            {
+                worker.IsZoomActive = true;
+                worker.TriggerNow();
+            }
+        }
+
+        public void ResumeGridStreamAfterZoom(string cameraId)
+        {
+            if (string.IsNullOrWhiteSpace(cameraId))
+            {
+                return;
+            }
+
+            FeedWorker worker = null;
+            lock (_syncLock)
+            {
+                _workers.TryGetValue(cameraId, out worker);
+            }
+
+            if (worker != null)
+            {
+                worker.IsZoomActive = false;
                 worker.TriggerNow();
             }
         }
@@ -175,7 +250,20 @@ namespace vmPing.Services
             {
                 _workers.TryGetValue(cameraId, out worker);
             }
-            worker?.TriggerNow();
+
+            if (worker == null)
+            {
+                return;
+            }
+
+            if (worker.Feed.IsRtspMode)
+            {
+                worker.RequestReconnect();
+            }
+            else
+            {
+                worker.TriggerNow();
+            }
         }
 
         public void StopAll()
@@ -209,30 +297,28 @@ namespace vmPing.Services
             CameraConfig config = feed.Config;
             CancellationToken ct = worker.StopCts.Token;
 
+            if (config.StreamMode == CameraStreamMode.Rtsp)
+            {
+                await RunRtspLoopAsync(worker, ct).ConfigureAwait(false);
+                return;
+            }
+
+            await RunSnapshotLoopAsync(worker, ct).ConfigureAwait(false);
+        }
+
+        private async Task RunSnapshotLoopAsync(FeedWorker worker, CancellationToken ct)
+        {
+            CameraFeed feed = worker.Feed;
+            CameraConfig config = feed.Config;
+
             HttpClient httpClient = null;
             try
             {
-                if (config.StreamMode == CameraStreamMode.SnapshotHttp)
-                {
-                    httpClient = CreateSnapshotHttpClient(config);
-                }
+                httpClient = CreateSnapshotHttpClient(config);
 
                 while (!ct.IsCancellationRequested)
                 {
-                    bool success;
-                    string message;
-                    long latencyMs;
-                    BitmapImage frame = null;
-
-                    if (config.StreamMode == CameraStreamMode.SnapshotHttp)
-                    {
-                        (success, frame, latencyMs, message) = await FetchSnapshotOnceAsync(httpClient, config, ct).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        (success, latencyMs, message) = await ProbeRtspEndpointAsync(config, ct).ConfigureAwait(false);
-                    }
-
+                    var (success, frame, latencyMs, message) = await FetchSnapshotOnceAsync(httpClient, config, ct).ConfigureAwait(false);
                     if (ct.IsCancellationRequested)
                     {
                         break;
@@ -265,9 +351,268 @@ namespace vmPing.Services
             }
         }
 
+        private async Task RunRtspLoopAsync(FeedWorker worker, CancellationToken ct)
+        {
+            CameraFeed feed = worker.Feed;
+            CameraConfig config = feed.Config;
+
+            bool preferMainStream = false;
+            bool everReceivedFrame = false;
+            RtspVideoSession activeSession = null;
+
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    bool visible = feed.IsVisibleOnScreen;
+                    bool zoomed = worker.IsZoomActive;
+                    bool forceReconnect = worker.ConsumeReconnectRequest();
+
+                    if (zoomed)
+                    {
+                        DisposeSessionSafe(ref activeSession);
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    if (!visible)
+                    {
+                        DisposeSessionSafe(ref activeSession);
+
+                        // Lightweight background RTSP health probe while the camera page is not visible.
+                        var (ok, latencyMs, probeMessage) = await ProbeRtspEndpointAsync(config, ct).ConfigureAwait(false);
+                        if (ct.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        UpdateFeedOnUi(feed, ok, null, latencyMs, ok ? "RTSP ready" : probeMessage);
+
+                        int bgDelaySec = Math.Max(Math.Clamp(config.SnapshotIntervalSeconds, 1, 60), 5);
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(bgDelaySec), ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    if (forceReconnect)
+                    {
+                        DisposeSessionSafe(ref activeSession);
+                    }
+
+                    // Visible on screen: stream live video via LibVLC.
+                    Uri streamUri = config.BuildRtspUri(highDefinition: preferMainStream, includeCredentials: true);
+                    if (streamUri == null)
+                    {
+                        UpdateFeedOnUi(feed, false, null, 0, "Invalid RTSP URL.");
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    if (!LibVlcEngine.TryGetInstance(out _, out string vlcErr))
+                    {
+                        var (ok, latencyMs, probeMessage) = await ProbeRtspEndpointAsync(config, ct).ConfigureAwait(false);
+                        if (ct.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        UpdateFeedOnUi(feed, ok, null, latencyMs, ok ? "RTSP reachable (no decoder)" : (vlcErr ?? probeMessage));
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    TaskCompletionSource<bool> firstFrameTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    string streamError = null;
+                    bool streamEnded = false;
+                    Stopwatch connectSw = Stopwatch.StartNew();
+
+                    activeSession = new RtspVideoSession(
+                        dispatcher: _dispatcher,
+                        streamUri: streamUri,
+                        maxWidth: 960,
+                        maxFps: 20,
+                        networkCachingMs: 350,
+                        onFrame: bmp =>
+                        {
+                            if (!_isDisposed && !ct.IsCancellationRequested)
+                            {
+                                feed.CurrentFrame = bmp;
+                            }
+                        },
+                        onFirstFrame: () =>
+                        {
+                            firstFrameTcs.TrySetResult(true);
+                            worker.TriggerNow();
+                        },
+                        onError: err =>
+                        {
+                            streamError = err;
+                            firstFrameTcs.TrySetResult(false);
+                            worker.TriggerNow();
+                        },
+                        onEndReached: () =>
+                        {
+                            streamEnded = true;
+                            firstFrameTcs.TrySetResult(false);
+                            worker.TriggerNow();
+                        });
+
+                    if (!activeSession.Start(out string startError))
+                    {
+                        DisposeSessionSafe(ref activeSession);
+                        UpdateFeedOnUi(feed, false, null, 0, startError ?? "RTSP start failed.");
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(4), ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    // Wait up to 8s for the first decoded frame, reacting immediately to visibility/zoom/cancel.
+                    long connectDeadline = Environment.TickCount64 + 8000;
+                    while (!ct.IsCancellationRequested
+                        && feed.IsVisibleOnScreen
+                        && !worker.IsZoomActive
+                        && !firstFrameTcs.Task.IsCompleted
+                        && Environment.TickCount64 < connectDeadline)
+                    {
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromMilliseconds(250), ct).ConfigureAwait(false);
+                    }
+
+                    if (ct.IsCancellationRequested || !feed.IsVisibleOnScreen || worker.IsZoomActive)
+                    {
+                        DisposeSessionSafe(ref activeSession);
+                        continue;
+                    }
+
+                    if (activeSession.HasReceivedFrame)
+                    {
+                        everReceivedFrame = true;
+                        connectSw.Stop();
+                        string liveMsg = config.Preset == CameraPreset.Intelbras && preferMainStream
+                            ? "RTSP live (main)"
+                            : "RTSP live";
+                        UpdateFeedOnUi(feed, true, null, connectSw.ElapsedMilliseconds, liveMsg);
+
+                        long lastTimestampPush = Environment.TickCount64;
+                        while (!ct.IsCancellationRequested
+                            && feed.IsVisibleOnScreen
+                            && !worker.IsZoomActive
+                            && streamError == null
+                            && !streamEnded)
+                        {
+                            if (worker.ConsumeReconnectRequest())
+                            {
+                                break;
+                            }
+
+                            long now = Environment.TickCount64;
+                            long lastFrameAge = now - activeSession.LastFrameTickMs;
+                            if (lastFrameAge > 10_000)
+                            {
+                                streamError = "RTSP stream stalled.";
+                                break;
+                            }
+
+                            if (now - lastTimestampPush >= 1000 && lastFrameAge < 3000)
+                            {
+                                lastTimestampPush = now;
+                                UpdateLastFrameTimeOnUi(feed);
+                            }
+
+                            await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromMilliseconds(500), ct).ConfigureAwait(false);
+                        }
+
+                        DisposeSessionSafe(ref activeSession);
+
+                        if (!ct.IsCancellationRequested
+                            && feed.IsVisibleOnScreen
+                            && !worker.IsZoomActive
+                            && (streamError != null || streamEnded))
+                        {
+                            UpdateFeedOnUi(feed, false, null, 0, streamError ?? "RTSP disconnected.");
+                            await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+                        }
+                    }
+                    else
+                    {
+                        DisposeSessionSafe(ref activeSession);
+
+                        // Some Intelbras devices (such as facial access terminals) only expose subtype=0.
+                        // Automatically fall back to main stream when substream fails before any frame arrives.
+                        if (config.Preset == CameraPreset.Intelbras && !preferMainStream && !everReceivedFrame)
+                        {
+                            preferMainStream = true;
+                            continue;
+                        }
+
+                        var (reachable, probeMs, probeMsg) = await ProbeRtspEndpointAsync(config, ct).ConfigureAwait(false);
+                        if (ct.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        string failMsg = reachable
+                            ? (streamError ?? "RTSP auth or stream error.")
+                            : probeMsg;
+                        UpdateFeedOnUi(feed, false, null, probeMs, failMsg);
+                        await WaitInterruptibleAsync(worker.WakeSignal, TimeSpan.FromSeconds(4), ct).ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected on shutdown or reload.
+            }
+            finally
+            {
+                DisposeSessionSafe(ref activeSession);
+            }
+        }
+
+        private static void DisposeSessionSafe(ref RtspVideoSession session)
+        {
+            if (session != null)
+            {
+                try
+                {
+                    session.Dispose();
+                }
+                catch
+                {
+                    // Ignore native teardown failures.
+                }
+                session = null;
+            }
+        }
+
+        private static async Task WaitInterruptibleAsync(SemaphoreSlim signal, TimeSpan duration, CancellationToken ct)
+        {
+            try
+            {
+                await signal.WaitAsync(duration, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Handled by caller loop condition.
+            }
+        }
+
+        private void UpdateLastFrameTimeOnUi(CameraFeed feed)
+        {
+            if (_isDisposed || _dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            _dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_isDisposed)
+                {
+                    feed.LastFrameTime = DateTime.Now;
+                }
+            }), DispatcherPriority.Background);
+        }
+
         private void UpdateFeedOnUi(CameraFeed feed, bool success, BitmapImage frame, long latencyMs, string message)
         {
-            if (_isDisposed)
+            if (_isDisposed || _dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished)
             {
                 return;
             }
@@ -304,7 +649,7 @@ namespace vmPing.Services
 
                 if (feed.Status != previousStatus)
                 {
-                    FeedStatusChanged?.Invoke(this, feed);
+                    FeedStatusChanged?.Invoke(this, new CameraFeedStatusChangedEventArgs(feed, previousStatus, feed.Status));
                 }
             }), DispatcherPriority.Background);
         }
@@ -340,15 +685,129 @@ namespace vmPing.Services
             }
             else
             {
-                var (success, latencyMs, message) = await ProbeRtspEndpointAsync(copy, ct).ConfigureAwait(false);
+                return await TestRtspConnectionAsync(copy, ct).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task<CameraConnectionTestResult> TestRtspConnectionAsync(CameraConfig config, CancellationToken ct)
+        {
+            var (reachable, probeMs, probeMessage) = await ProbeRtspEndpointAsync(config, ct).ConfigureAwait(false);
+            if (!reachable)
+            {
                 return new CameraConnectionTestResult
                 {
-                    Success = success,
-                    LatencyMs = latencyMs,
-                    Message = success
-                        ? $"RTSP OK ({latencyMs} ms)"
-                        : message
+                    Success = false,
+                    LatencyMs = probeMs,
+                    Message = probeMessage
                 };
+            }
+
+            if (!LibVlcEngine.TryGetInstance(out _, out _))
+            {
+                return new CameraConnectionTestResult
+                {
+                    Success = true,
+                    LatencyMs = probeMs,
+                    Message = $"RTSP port OK ({probeMs} ms)"
+                };
+            }
+
+            // Try decoding a real video frame via LibVLC so credentials and stream path are genuinely verified.
+            bool tryMainFallback = config.Preset == CameraPreset.Intelbras;
+            var firstAttempt = await CaptureSingleRtspFrameAsync(
+                config.BuildRtspUri(highDefinition: false, includeCredentials: true),
+                timeoutMs: tryMainFallback ? 4500 : 6500,
+                ct).ConfigureAwait(false);
+
+            if (firstAttempt.Frame != null)
+            {
+                return new CameraConnectionTestResult
+                {
+                    Success = true,
+                    LatencyMs = firstAttempt.ElapsedMs,
+                    PreviewFrame = firstAttempt.Frame,
+                    Message = $"RTSP OK ({firstAttempt.ElapsedMs} ms)"
+                };
+            }
+
+            if (tryMainFallback && !ct.IsCancellationRequested)
+            {
+                var mainAttempt = await CaptureSingleRtspFrameAsync(
+                    config.BuildRtspUri(highDefinition: true, includeCredentials: true),
+                    timeoutMs: 5000,
+                    ct).ConfigureAwait(false);
+
+                if (mainAttempt.Frame != null)
+                {
+                    return new CameraConnectionTestResult
+                    {
+                        Success = true,
+                        LatencyMs = mainAttempt.ElapsedMs,
+                        PreviewFrame = mainAttempt.Frame,
+                        Message = $"RTSP OK ({mainAttempt.ElapsedMs} ms)"
+                    };
+                }
+            }
+
+            return new CameraConnectionTestResult
+            {
+                Success = false,
+                LatencyMs = probeMs,
+                Message = "RTSP auth or stream failed."
+            };
+        }
+
+        private static async Task<(BitmapSource Frame, long ElapsedMs)> CaptureSingleRtspFrameAsync(
+            Uri rtspUri,
+            int timeoutMs,
+            CancellationToken ct)
+        {
+            if (rtspUri == null)
+            {
+                return (null, 0);
+            }
+
+            Stopwatch sw = Stopwatch.StartNew();
+            TaskCompletionSource<bool> frameReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            RtspVideoSession session = new RtspVideoSession(
+                dispatcher: Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher,
+                streamUri: rtspUri,
+                maxWidth: 640,
+                maxFps: 15,
+                networkCachingMs: 300,
+                onFrame: null,
+                onFirstFrame: () => frameReady.TrySetResult(true),
+                onError: _ => frameReady.TrySetResult(false),
+                onEndReached: () => frameReady.TrySetResult(false));
+
+            try
+            {
+                if (!session.Start(out _))
+                {
+                    return (null, sw.ElapsedMilliseconds);
+                }
+
+                using (CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    timeoutCts.CancelAfter(timeoutMs);
+                    using (timeoutCts.Token.Register(() => frameReady.TrySetResult(false)))
+                    {
+                        bool gotFrame = await frameReady.Task.ConfigureAwait(false);
+                        sw.Stop();
+                        if (gotFrame)
+                        {
+                            BitmapSource snapshot = session.CaptureFrozenCurrentFrame();
+                            return (snapshot, sw.ElapsedMilliseconds);
+                        }
+                    }
+                }
+
+                return (null, sw.ElapsedMilliseconds);
+            }
+            finally
+            {
+                await Task.Run(() => session.Dispose()).ConfigureAwait(false);
             }
         }
 
