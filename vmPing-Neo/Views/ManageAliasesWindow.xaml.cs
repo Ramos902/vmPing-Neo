@@ -13,6 +13,17 @@ namespace vmPing.Views
 {
     public partial class ManageAliasesWindow : Window
     {
+        public sealed class AliasChange
+        {
+            public string OriginalHost { get; set; }
+            public string OriginalAlias { get; set; }
+            public string NewHost { get; set; }
+            public string NewAlias { get; set; }
+            public bool WasRemoved { get; set; }
+        }
+
+        public List<AliasChange> AppliedChanges { get; } = new List<AliasChange>();
+
         public ManageAliasesWindow()
         {
             InitializeComponent();
@@ -60,6 +71,20 @@ namespace vmPing.Views
             if (dialogWindow.ShowDialog() == true)
             {
                 Alias.Delete(selected.Value.Key);
+                Favorite.UpdateHostReferences(
+                    oldHost: selected.Value.Key,
+                    oldAlias: selected.Value.Value,
+                    newHost: selected.Value.Key,
+                    newAlias: null,
+                    removeInlineLabel: true);
+                AppliedChanges.Add(new AliasChange
+                {
+                    OriginalHost = selected.Value.Key,
+                    OriginalAlias = selected.Value.Value,
+                    NewHost = selected.Value.Key,
+                    NewAlias = null,
+                    WasRemoved = true
+                });
                 RefreshAliasList();
             }
         }
@@ -72,13 +97,27 @@ namespace vmPing.Views
                 return;
             }
 
-            AliasWindow editWindow = new AliasWindow(selected.Value.Key)
+            AliasWindow editWindow = new AliasWindow(selected.Value.Key, selected.Value.Value)
             {
                 Owner = this
             };
 
             if (editWindow.ShowDialog() == true)
             {
+                Favorite.UpdateHostReferences(
+                    oldHost: editWindow.OriginalHost,
+                    oldAlias: editWindow.OriginalAlias,
+                    newHost: editWindow.SavedHost,
+                    newAlias: editWindow.SavedAlias,
+                    removeInlineLabel: editWindow.WasRemoved);
+                AppliedChanges.Add(new AliasChange
+                {
+                    OriginalHost = editWindow.OriginalHost,
+                    OriginalAlias = editWindow.OriginalAlias,
+                    NewHost = editWindow.SavedHost,
+                    NewAlias = editWindow.SavedAlias,
+                    WasRemoved = editWindow.WasRemoved
+                });
                 RefreshAliasList();
             }
         }

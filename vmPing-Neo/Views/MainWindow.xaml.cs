@@ -3522,7 +3522,23 @@ namespace vmPing.Views
                 Owner = this
             };
             manageAliasesWindow.ShowDialog();
+
+            foreach (ManageAliasesWindow.AliasChange change in manageAliasesWindow.AppliedChanges)
+            {
+                ApplyAliasChangeToProbes(
+                    editedProbe: null,
+                    oldHost: change.OriginalHost,
+                    oldAlias: change.OriginalAlias,
+                    newHost: change.NewHost,
+                    newAlias: change.NewAlias,
+                    wasRemoved: change.WasRemoved);
+            }
+
             LoadAliases();
+            if (manageAliasesWindow.AppliedChanges.Count > 0)
+            {
+                LoadFavorites();
+            }
         }
 
         private void PopupAlways_Click(object sender, RoutedEventArgs e)
@@ -3573,23 +3589,122 @@ namespace vmPing.Views
                 return;
             }
 
-            if (string.IsNullOrEmpty(probe.Hostname))
+            if (string.IsNullOrEmpty(probe.Hostname) || probe.IsComment)
             {
                 return;
             }
 
             probe.RefreshAlias();
 
-            AliasWindow wnd = new AliasWindow(probe.Hostname)
+            string oldHost = probe.Hostname;
+            string oldDisplayAlias = probe.DisplayAlias;
+
+            AliasWindow wnd = new AliasWindow(oldHost, oldDisplayAlias)
             {
                 Owner = this
             };
 
             if (wnd.ShowDialog() == true)
             {
+                string newHost = string.IsNullOrWhiteSpace(wnd.SavedHost) ? oldHost : wnd.SavedHost;
+                string newAlias = wnd.SavedAlias;
+
+                Favorite.UpdateHostReferences(
+                    oldHost: oldHost,
+                    oldAlias: oldDisplayAlias,
+                    newHost: newHost,
+                    newAlias: newAlias,
+                    removeInlineLabel: wnd.WasRemoved);
+
+                ApplyAliasChangeToProbes(
+                    editedProbe: probe,
+                    oldHost: oldHost,
+                    oldAlias: oldDisplayAlias,
+                    newHost: newHost,
+                    newAlias: newAlias,
+                    wasRemoved: wnd.WasRemoved);
+
                 LoadAliases();
+                LoadFavorites();
             }
             Focus();
+        }
+
+        private void ApplyAliasChangeToProbes(
+            Probe editedProbe,
+            string oldHost,
+            string oldAlias,
+            string newHost,
+            string newAlias,
+            bool wasRemoved)
+        {
+            if (string.IsNullOrWhiteSpace(oldHost))
+            {
+                return;
+            }
+
+            string normalizedOldHost = oldHost.Trim();
+            string normalizedOldAlias = (oldAlias ?? string.Empty).Trim();
+            string normalizedNewHost = string.IsNullOrWhiteSpace(newHost) ? normalizedOldHost : newHost.Trim();
+            string normalizedNewAlias = (newAlias ?? string.Empty).Trim();
+
+            foreach (Probe target in _probes)
+            {
+                if (target == null || target.IsComment || string.IsNullOrWhiteSpace(target.Hostname))
+                {
+                    continue;
+                }
+
+                bool isEditedProbe = ReferenceEquals(target, editedProbe);
+                if (!isEditedProbe)
+                {
+                    if (!string.Equals(target.Hostname, normalizedOldHost, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    // Preserve distinct devices that happen to share the same IP with a different inline label.
+                    if (!string.IsNullOrWhiteSpace(target.Label)
+                        && !string.IsNullOrEmpty(normalizedOldAlias)
+                        && !string.Equals(target.Label, normalizedOldAlias, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+
+                bool hostChanged = !string.Equals(target.Hostname, normalizedNewHost, StringComparison.OrdinalIgnoreCase);
+                bool hadInlineLabel = !string.IsNullOrWhiteSpace(target.Label);
+
+                if (wasRemoved)
+                {
+                    if (hadInlineLabel)
+                    {
+                        target.HostLine = target.Hostname;
+                    }
+                    continue;
+                }
+
+                if (hadInlineLabel && !string.IsNullOrEmpty(normalizedNewAlias))
+                {
+                    target.HostLine = $"{normalizedNewHost} # {normalizedNewAlias}";
+                }
+                else if (hostChanged)
+                {
+                    target.HostLine = normalizedNewHost;
+                }
+
+                if (hostChanged)
+                {
+                    if (target.IsActive)
+                    {
+                        target.Restart();
+                    }
+                    else
+                    {
+                        target.ResetInactiveState();
+                    }
+                }
+            }
         }
 
         private void StatusHistoryExecute(object sender, ExecutedRoutedEventArgs e)

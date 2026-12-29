@@ -385,6 +385,114 @@ namespace vmPing.Configuration
             }
         }
 
+        /// <summary>
+        /// Updates host entries across saved favorites when an alias/host is edited or removed so
+        /// saved favorites do not keep stale IPs or outdated inline labels.
+        /// </summary>
+        public static bool UpdateHostReferences(
+            string oldHost,
+            string oldAlias,
+            string newHost,
+            string newAlias,
+            bool removeInlineLabel = false)
+        {
+            if (!ConfigFile.Exists() || string.IsNullOrWhiteSpace(oldHost))
+            {
+                return false;
+            }
+
+            string normalizedOldHost = oldHost.Trim();
+            string normalizedOldAlias = (oldAlias ?? string.Empty).Trim();
+            string normalizedNewHost = string.IsNullOrWhiteSpace(newHost) ? normalizedOldHost : newHost.Trim();
+            string normalizedNewAlias = (newAlias ?? string.Empty).Trim();
+
+            try
+            {
+                XmlDocument xd = new XmlDocument();
+                xd.Load(ConfigFile.FilePath);
+
+                XmlNode favoritesRoot = ConfigFile.GetRootNode(xd)?.SelectSingleNode(FavoritesNodeName);
+                XmlNodeList hostNodes = favoritesRoot?.SelectNodes($".//{HostElement}");
+                if (hostNodes == null || hostNodes.Count == 0)
+                {
+                    return false;
+                }
+
+                bool modified = false;
+                foreach (XmlNode hostNode in hostNodes)
+                {
+                    string raw = hostNode.InnerText?.Trim();
+                    if (string.IsNullOrEmpty(raw) || raw.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    ParseHostLine(raw, out string entryHost, out string entryLabel);
+                    if (!string.Equals(entryHost, normalizedOldHost, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    // If both the favorite entry and the edited alias carry a name, require them to match
+                    // so two distinct devices sharing the same IP are not overwritten together.
+                    bool hasEntryLabel = !string.IsNullOrEmpty(entryLabel);
+                    if (hasEntryLabel
+                        && !string.IsNullOrEmpty(normalizedOldAlias)
+                        && !string.Equals(entryLabel, normalizedOldAlias, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string updatedLine;
+                    if (removeInlineLabel)
+                    {
+                        updatedLine = normalizedNewHost;
+                    }
+                    else if (hasEntryLabel && !string.IsNullOrEmpty(normalizedNewAlias))
+                    {
+                        updatedLine = $"{normalizedNewHost} # {normalizedNewAlias}";
+                    }
+                    else
+                    {
+                        updatedLine = normalizedNewHost;
+                    }
+
+                    if (!string.Equals(raw, updatedLine, StringComparison.Ordinal))
+                    {
+                        hostNode.InnerText = updatedLine;
+                        modified = true;
+                    }
+                }
+
+                if (modified)
+                {
+                    ConfigFile.WriteSafely(xd.Save);
+                }
+
+                return modified;
+            }
+            catch (Exception ex)
+            {
+                Util.ShowError($"{Strings.Error_WriteConfig} {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void ParseHostLine(string rawLine, out string host, out string label)
+        {
+            int labelStart = rawLine.IndexOf('#');
+            if (labelStart > 0)
+            {
+                host = rawLine.Substring(0, labelStart).Trim();
+                label = rawLine.Substring(labelStart + 1).Trim();
+            }
+            else
+            {
+                host = rawLine.Trim();
+                label = string.Empty;
+            }
+        }
+
         // Returns the existing group's spelling when only the case is different, so it doesn't become a second group.
         public static string MatchGroup(string group, IEnumerable<string> existingGroups)
         {

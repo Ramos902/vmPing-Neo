@@ -11,22 +11,52 @@ namespace vmPing.Views
     // Creates a new alias, or edits or removes an existing one.
     public partial class AliasWindow : Window
     {
-        // The host of the alias being edited. Null when creating a new alias.
+        // The host and alias being edited. Null when creating a brand-new alias with no source host.
         private readonly string _originalHost;
+        private readonly string _originalAlias;
+        private readonly bool _hasSavedAlias;
 
-        public AliasWindow(string hostname = "")
+        public string OriginalHost => _originalHost;
+        public string OriginalAlias => _originalAlias;
+        public string SavedHost { get; private set; }
+        public string SavedAlias { get; private set; }
+        public bool WasRemoved { get; private set; }
+
+        public AliasWindow(string hostname = "", string currentDisplayAlias = null)
         {
             InitializeComponent();
             ThemeManager.RegisterWindow(this);
 
+            hostname = (hostname ?? string.Empty).Trim();
+            string trimmedDisplayAlias = (currentDisplayAlias ?? string.Empty).Trim();
             Hostname.Text = hostname;
-            if (!string.IsNullOrEmpty(hostname) && Alias.GetAll().TryGetValue(hostname, out string alias))
+
+            string savedAlias = null;
+            if (!string.IsNullOrEmpty(hostname))
+            {
+                Alias.GetAll().TryGetValue(hostname, out savedAlias);
+            }
+
+            _hasSavedAlias = !string.IsNullOrEmpty(savedAlias);
+            string effectiveAlias = !string.IsNullOrEmpty(trimmedDisplayAlias)
+                ? trimmedDisplayAlias
+                : savedAlias;
+
+            if (!string.IsNullOrEmpty(hostname) && !string.IsNullOrEmpty(effectiveAlias))
             {
                 _originalHost = hostname;
-                NewAlias.Text = alias;
+                _originalAlias = effectiveAlias;
+                NewAlias.Text = effectiveAlias;
                 Title = "Edit alias";
                 Header.Text = "Edit an alias";
                 RemoveButton.Visibility = Visibility.Visible;
+            }
+            else if (!string.IsNullOrEmpty(hostname))
+            {
+                // Pre-filled from a host tile without an alias yet: track the original host so editing
+                // the host updates the tile and favorites rather than leaving an orphan alias behind.
+                _originalHost = hostname;
+                _originalAlias = string.Empty;
             }
 
             // Start in the alias box, with any existing alias selected.
@@ -57,10 +87,12 @@ namespace vmPing.Views
                 return;
             }
 
-            // Warn before replacing the alias of a different host.
+            // Warn before replacing a different alias on another host.
             bool isHostChanged = !string.Equals(hostname, _originalHost, StringComparison.OrdinalIgnoreCase);
             Dictionary<string, string> aliases = Alias.GetAll();
-            if (isHostChanged && aliases.TryGetValue(hostname, out string existingAlias))
+            if (isHostChanged
+                && aliases.TryGetValue(hostname, out string existingAlias)
+                && !string.Equals(existingAlias, alias, StringComparison.OrdinalIgnoreCase))
             {
                 DialogWindow warningWindow = DialogWindow.WarningWindow(
                     message: $"{hostname} already has the alias {existingAlias}. Would you like to replace it?",
@@ -72,12 +104,21 @@ namespace vmPing.Views
                 }
             }
 
-            // Changing the host moves the alias to the new host.
-            if (_originalHost != null && isHostChanged)
+            // Changing the host moves the saved alias to the new host, preserving another device's alias if the IP was shared.
+            if (_originalHost != null && isHostChanged && _hasSavedAlias)
             {
-                Alias.Delete(_originalHost);
+                if (!aliases.TryGetValue(_originalHost, out string oldSavedAlias)
+                    || string.IsNullOrEmpty(_originalAlias)
+                    || string.Equals(oldSavedAlias, _originalAlias, StringComparison.OrdinalIgnoreCase))
+                {
+                    Alias.Delete(_originalHost);
+                }
             }
+
             Alias.Add(hostname, alias);
+            SavedHost = hostname;
+            SavedAlias = alias;
+            WasRemoved = false;
             DialogResult = true;
         }
 
@@ -95,7 +136,17 @@ namespace vmPing.Views
 
             if (dialogWindow.ShowDialog() == true)
             {
-                Alias.Delete(_originalHost);
+                if (_hasSavedAlias
+                    && Alias.GetAll().TryGetValue(_originalHost, out string currentSaved)
+                    && (string.IsNullOrEmpty(_originalAlias)
+                        || string.Equals(currentSaved, _originalAlias, StringComparison.OrdinalIgnoreCase)))
+                {
+                    Alias.Delete(_originalHost);
+                }
+
+                SavedHost = _originalHost;
+                SavedAlias = null;
+                WasRemoved = true;
                 DialogResult = true;
             }
         }

@@ -64,6 +64,39 @@ namespace vmPing.Probes
             }
         }
 
+        public void Restart()
+        {
+            if (string.IsNullOrWhiteSpace(Hostname) || IsComment)
+            {
+                return;
+            }
+
+            if (IsActive)
+            {
+                CancelSource?.Cancel();
+                Status = ProbeStatus.Inactive;
+                IsActive = false;
+                AddStatusHistory(ProbeStatus.Stop);
+            }
+
+            StartStop();
+        }
+
+        public void ResetInactiveState()
+        {
+            if (IsActive)
+            {
+                return;
+            }
+
+            Statistics.Reset();
+            IndeterminateCount = 0;
+            HighLatencyCount = 0;
+            _isLatencyHigh = false;
+            Status = ProbeStatus.Inactive;
+            ClearHistory();
+        }
+
         // Waits for the given time. Returns false if the probe was stopped while waiting.
         // WhenAny finishes without throwing when the delay is cancelled.
         private static async Task<bool> Delay(int milliseconds, CancellationToken cancellationToken)
